@@ -16,7 +16,15 @@ let isAudioPlaying = false;
 let userRatingInput = 0;
 let editRatingInput = 5;
 let activePlaylistId = null;
-let currentSongQueue = [];
+let currentSongQueue = (Array.isArray(window.initialQueue) && window.initialQueue.length > 0) ? window.initialQueue : [];
+let hasLoadedDiscoverCatalog = false;
+let hasLoadedReviewsSection = false;
+let discoverFetchAbortController = null;
+
+window.playlistsCache = Array.isArray(window.initialPlaylists) ? window.initialPlaylists : null;
+window.playlistCoverBust = window.playlistCoverBust || {};
+window.missingStaticAudioIds = window.missingStaticAudioIds || new Set();
+window.lyricsInFlightPromises = window.lyricsInFlightPromises || {};
 
 // Three.js 3D Scene Variables
 let threeScene, threeCamera, threeRenderer;
@@ -26,13 +34,52 @@ let previousMousePosition = { x: 0, y: 0 };
 let vinylRotationSpeed = 0.025;
 let turntableYaw = 0.2;
 let turntablePitch = 0.32;
+let isThreeVinylInitialized = false;
+let vinylAnimFrameId = null;
+let isVinylRenderLoopActive = false;
+let currentAppliedVinylUrl = null;
+
+// 3D Scene Mode & Real-Time Web Audio FFT Visualizer Variables
+let current3DSceneMode = 'vinyl'; // 'vinyl' | 'visualizer'
+let current3DVisualizerStyle = 'fabric'; // 'fabric' | 'wayou' | 'sphere'
+let visualizer3DGroup = null;
+let visFabricGroup = null;
+let visFabricSurfaceMesh = null;
+let visFabricWireMesh = null;
+let visFabricHistory = [];
+const VIS_FABRIC_COLS = 44;
+const VIS_FABRIC_ROWS = 26;
+
+let visWayouGroup = null;
+let visWayouBars = [];
+let visWayouReflections = [];
+let visWayouCaps = [];
+let visWayouCapHeights = new Float32Array(32);
+let visWayouCapVelocities = new Float32Array(32);
+
+let visSphereGroup = null;
+let visMorphSphereMesh = null;
+let visMorphWireMesh = null;
+let visMorphBasePositions = null;
+let visOuterWaveRing = null;
+let visInnerWaveRing = null;
+
+let visPointLightBlue = null;
+let mediaElementAudioSource = null;
+let audioAnalyser = null;
+let audioFreqData = null;
+let visSmoothedBins = new Float32Array(48);
+let visClockTime = 0;
 
 // Audio Context & YouTube Player System (Full-Duration)
 let ytAudioPlayer = null;
 let isYtReady = false;
+let isYtPlayerCreating = false;
+let ytApiLoading = false;
+let ytApiCallbacks = [];
 let pendingYtVideoId = null;
 let ytProgressTimer = null;
-let currentPlaybackMode = 'youtube'; // 'youtube' | 'html5'
+let currentPlaybackMode = 'html5'; // 'html5' | 'youtube'
 
 let audioCtx = null;
 let synthOscillator = null;
@@ -40,13 +87,16 @@ let synthOscillator = null;
 document.addEventListener('DOMContentLoaded', () => {
     initNavigation();
     initAudioPlayer();
-    initYouTubeAudio();
-    initThreeJSVinyl();
     initSearchAutocomplete();
     initModalBackdropEvents();
-    fetchMusics();
-    loadPlaylists();
-    loadReviews();
+
+    // Render daftar playlist & dropdown modal seketika (0ms) dari payload awal tanpa request API tambahan
+    if (Array.isArray(window.playlistsCache)) {
+        renderPlaylistsGrid(window.playlistsCache);
+        renderPlaylistsDropdownOptions(window.playlistsCache);
+    } else {
+        loadPlaylists();
+    }
 });
 
 /* ==================== MODAL SCROLL LOCK & BACKDROP ==================== */
@@ -141,6 +191,20 @@ function initNavigation() {
 
 let sectionTransitionTimer = null;
 
+function triggerSectionLazyLoad(sectionId) {
+    if (sectionId === 'discover' && !hasLoadedDiscoverCatalog) {
+        Promise.resolve().then(() => {
+            if (!hasLoadedDiscoverCatalog) {
+                fetchMusics(1);
+            }
+        });
+    } else if (sectionId === 'playlists' && !Array.isArray(window.playlistsCache)) {
+        loadPlaylists();
+    } else if (sectionId === 'reviews' && !hasLoadedReviewsSection) {
+        loadReviews();
+    }
+}
+
 function showSection(sectionId, clickedBtn) {
     const target = document.getElementById(sectionId);
     if (!target) return;
@@ -164,6 +228,8 @@ function showSection(sectionId, clickedBtn) {
         clickedBtn.classList.add('active', 'text-white');
         updateNavSlider(clickedBtn);
     }
+
+    triggerSectionLazyLoad(sectionId);
 
     // Jika sudah di section yang sama, cukup scroll ke atas dengan mulus
     if (current && current.id === sectionId) {
@@ -208,11 +274,32 @@ function showSection(sectionId, clickedBtn) {
 }
 
 /* ==================== 2. AUDIO PLAYER SYSTEM (FULL DURATION) ==================== */
-function initYouTubeAudio() {
-    // Load YouTube IFrame API script dynamically if not yet on page
-    if (!window.YT) {
+function ensureYouTubeIframeAPI(callback) {
+    if (window.YT && window.YT.Player) {
+        if (typeof callback === 'function') callback();
+        return;
+    }
+    if (typeof callback === 'function') {
+        ytApiCallbacks.push(callback);
+    }
+    if (ytApiLoading) return;
+    ytApiLoading = true;
+
+    const previousReady = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function() {
+        if (typeof previousReady === 'function') {
+            try { previousReady(); } catch (e) {}
+        }
+        while (ytApiCallbacks.length > 0) {
+            const cb = ytApiCallbacks.shift();
+            try { cb(); } catch (e) { console.warn('YT callback notice:', e); }
+        }
+    };
+
+    if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
         const tag = document.createElement('script');
-        tag.src = "https://www.youtube.com/iframe_api";
+        tag.src = 'https://www.youtube.com/iframe_api';
+        tag.async = true;
         const firstScriptTag = document.getElementsByTagName('script')[0];
         if (firstScriptTag && firstScriptTag.parentNode) {
             firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
@@ -220,9 +307,24 @@ function initYouTubeAudio() {
             document.head.appendChild(tag);
         }
     }
+}
 
-    // Callback when API is ready
-    window.onYouTubeIframeAPIReady = function() {
+function ensureYouTubeAudioPlayer(videoId = null) {
+    if (videoId) {
+        pendingYtVideoId = videoId;
+    }
+    if (ytAudioPlayer && isYtReady) {
+        if (pendingYtVideoId) {
+            const vid = pendingYtVideoId;
+            pendingYtVideoId = null;
+            playYouTubeTrack(vid);
+        }
+        return;
+    }
+    if (isYtPlayerCreating) return;
+    isYtPlayerCreating = true;
+
+    ensureYouTubeIframeAPI(() => {
         try {
             ytAudioPlayer = new YT.Player('ytAudioPlayer', {
                 height: '200',
@@ -242,9 +344,14 @@ function initYouTubeAudio() {
                 }
             });
         } catch (e) {
+            isYtPlayerCreating = false;
             console.warn('YouTube IFrame Player init notice:', e);
         }
-    };
+    });
+}
+
+function initYouTubeAudio() {
+    ensureYouTubeAudioPlayer();
 }
 
 function onYtPlayerReady(event) {
@@ -391,6 +498,9 @@ function initAudioPlayer() {
     });
 
     audio.addEventListener('play', () => {
+        if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+        }
         if (currentPlaybackMode === 'html5' && currentSong) {
             isAudioPlaying = true;
             updatePlayIcons(true);
@@ -518,19 +628,52 @@ function fetchFullAudioAndPlay(id, title, artist, fallbackAudioUrl) {
         });
 }
 
-function prewarmSongLyrics(song) {
-    if (!song || !song.id) return;
-    const cacheKey = song.id;
-    if (window.lyricsCache && window.lyricsCache[cacheKey]) return;
-    fetch(`/lyrics/${song.id}.json?v=5`)
-        .then(r => r.ok ? r.json() : null)
+function getPreferredAudioUrl(id, rawAudioUrl = '') {
+    if (id) {
+        return `/api/musics/${Number(id)}/stream`;
+    }
+    if (rawAudioUrl && rawAudioUrl.trim() !== '') {
+        const trimmed = rawAudioUrl.trim();
+        if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('/')) {
+            return trimmed;
+        }
+        return '/' + trimmed;
+    }
+    return '';
+}
+
+function fetchStaticLyricsOnce(songId) {
+    if (!songId) return Promise.resolve(null);
+    window.lyricsCache = window.lyricsCache || {};
+    if (window.lyricsCache[songId]) {
+        return Promise.resolve(window.lyricsCache[songId]);
+    }
+    window.lyricsInFlightPromises = window.lyricsInFlightPromises || {};
+    if (window.lyricsInFlightPromises[songId]) {
+        return window.lyricsInFlightPromises[songId];
+    }
+
+    const reqPromise = fetch(`/lyrics/${songId}.json?v=5`)
+        .then(r => (r.ok ? r.json() : null))
         .then(data => {
             if (data && (data.syncedLyrics || data.plainLyrics || data.instrumental)) {
-                window.lyricsCache = window.lyricsCache || {};
-                window.lyricsCache[cacheKey] = data;
+                window.lyricsCache[songId] = data;
+                return data;
             }
+            return null;
         })
-        .catch(() => {});
+        .catch(() => null)
+        .finally(() => {
+            delete window.lyricsInFlightPromises[songId];
+        });
+
+    window.lyricsInFlightPromises[songId] = reqPromise;
+    return reqPromise;
+}
+
+function prewarmSongLyrics(song) {
+    if (!song || !song.id) return;
+    fetchStaticLyricsOnce(song.id);
 }
 
 let isSwitchingTrackInternal = false;
@@ -706,11 +849,11 @@ function playSong(id, title, artist, cover, audioUrl, videoId, options = {}) {
     // Tampilkan player bar & sinkronkan data 3D vinyl/modal secara terpusat tanpa race condition
     syncCurrentSongMetadataUI(currentSong);
 
-    // PRIORITAS 1: Gunakan Stream Audio Server Lokal dengan dukungan penuh HTTP 206 (Byte-Ranges) & memory cache
-    // agar pemutaran instan tanpa delay serta fitur klik lirik / pindah mode berjalan 100% mulus
+    // PRIORITAS 1: Gunakan file MP3 statis langsung (/audio/{id}.mp3) agar dilayani langsung oleh static server C (<1ms, tanpa antrean PHP)
+    // dengan fallback otomatis ke /api/musics/{id}/stream jika file lokal tidak ditemukan
     if (id) {
         currentPlaybackMode = 'html5';
-        const streamUrl = `/api/musics/${id}/stream`;
+        const streamUrl = getPreferredAudioUrl(id, resolvedAudioUrl);
         currentSong.audioUrl = streamUrl;
         startAudioPlayback(streamUrl, options.startTime || 0);
         setTimeout(() => { isSwitchingTrackInternal = false; }, 120);
@@ -723,11 +866,7 @@ function playSong(id, title, artist, cover, audioUrl, videoId, options = {}) {
     const vid = videoId || (currentSong && currentSong.videoId);
     if (vid && vid.length >= 8) {
         currentPlaybackMode = 'youtube';
-        if (isYtReady && ytAudioPlayer) {
-            playYouTubeTrack(vid);
-        } else {
-            pendingYtVideoId = vid;
-        }
+        ensureYouTubeAudioPlayer(vid);
     } else {
         // Fallback otomatis siapkan audio full
         fetchFullAudioAndPlay(id, title, artist, resolvedAudioUrl);
@@ -751,14 +890,12 @@ function playYouTubeTrack(videoId) {
 }
 
 function handleAudioPlaybackFallback() {
-    // 1. Coba putar stream YouTube online jika lagu memiliki videoId
+    // 1. Coba putar stream YouTube online secara on-demand jika lagu memiliki videoId
     if (currentSong && currentSong.videoId && currentSong.videoId.length >= 8) {
         console.warn('Mengalihkan ke pemutaran stream online YouTube...');
         currentPlaybackMode = 'youtube';
-        if (isYtReady && ytAudioPlayer) {
-            playYouTubeTrack(currentSong.videoId);
-            return;
-        }
+        ensureYouTubeAudioPlayer(currentSong.videoId);
+        return;
     }
 
     // 2. Coba fetch preview resmi dari Apple iTunes CDN
@@ -781,8 +918,9 @@ function handleAudioPlaybackFallback() {
     playSynthesizedPreview();
 }
 
-function startAudioPlayback(audioUrl, startTimeSec = 0) {
+function startAudioPlayback(audioUrl, startTimeSec = 0, allowStreamRetry = true) {
     const audio = document.getElementById('globalAudioPlayer');
+    if (!audio) return;
     if (audioUrl && audioUrl.trim() !== '') {
         audio.src = audioUrl;
         if (typeof startTimeSec === 'number' && !isNaN(startTimeSec) && startTimeSec > 0) {
@@ -796,6 +934,20 @@ function startAudioPlayback(audioUrl, startTimeSec = 0) {
             }
         }).catch((err) => {
             if (err && err.name === 'AbortError') {
+                return;
+            }
+            if (err && err.name === 'NotAllowedError') {
+                isAudioPlaying = false;
+                updatePlayIcons(false);
+                return;
+            }
+            // Jika file statis /audio/{id}.mp3 belum tersedia di mesin ini, coba endpoint stream Laravel sekali
+            if (allowStreamRetry && currentSong && currentSong.id && audioUrl.startsWith('/audio/')) {
+                window.missingStaticAudioIds = window.missingStaticAudioIds || new Set();
+                window.missingStaticAudioIds.add(Number(currentSong.id));
+                const fallbackStreamUrl = `/api/musics/${currentSong.id}/stream`;
+                currentSong.audioUrl = fallbackStreamUrl;
+                startAudioPlayback(fallbackStreamUrl, startTimeSec, false);
                 return;
             }
             console.warn('Audio play notice, switching to online stream fallback:', err);
@@ -944,7 +1096,7 @@ function updatePlayIcons(playing) {
         if (visPauseIcon) visPauseIcon.classList.remove('hidden');
         visBars.forEach(b => b.classList.remove('paused'));
         if (vinylBadge) {
-            vinylBadge.textContent = 'Status: Berputar';
+            vinylBadge.textContent = (current3DSceneMode === 'visualizer') ? 'Visualizer: Aktif (FFT)' : 'Status: Berputar';
             vinylBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#00b24b] text-white font-semibold text-[12px] leading-none whitespace-nowrap';
         }
         if (visFallback) {
@@ -1176,11 +1328,547 @@ function playNextSong() {
     }
 }
 
-/* ==================== 3. THREE.JS 3D VINYL PLAYER ==================== */
+/* ==================== 3. THREE.JS 3D VINYL PLAYER & 3D AUDIO VISUALIZER ==================== */
+function ensureAudioAnalyserConnected() {
+    try {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+        }
+        if (!audioAnalyser) {
+            audioAnalyser = audioCtx.createAnalyser();
+            audioAnalyser.fftSize = 256;
+            audioAnalyser.smoothingTimeConstant = 0.78;
+            audioFreqData = new Uint8Array(audioAnalyser.frequencyBinCount);
+        }
+        const html5Audio = document.getElementById('globalAudioPlayer');
+        if (html5Audio && !mediaElementAudioSource) {
+            mediaElementAudioSource = audioCtx.createMediaElementSource(html5Audio);
+            mediaElementAudioSource.connect(audioAnalyser);
+            audioAnalyser.connect(audioCtx.destination);
+        }
+    } catch (e) {
+        console.warn('Web Audio API Analyser notice:', e);
+    }
+}
+
+function applyVisualizerBarLayout(style = 'fabric') {
+    if (visFabricGroup) visFabricGroup.visible = (style === 'fabric');
+    if (visWayouGroup) visWayouGroup.visible = (style === 'wayou');
+    if (visSphereGroup) visSphereGroup.visible = (style === 'sphere');
+}
+
+function buildThreeJSVisualizerScene() {
+    if (!threeScene || visualizer3DGroup) return;
+
+    visualizer3DGroup = new THREE.Group();
+    visualizer3DGroup.rotation.x = turntablePitch;
+    visualizer3DGroup.rotation.y = turntableYaw;
+    visualizer3DGroup.visible = (current3DSceneMode === 'visualizer');
+    threeScene.add(visualizer3DGroup);
+
+    // Tambahan lampu aksen biru elektrik untuk kontras spektrum 3D
+    visPointLightBlue = new THREE.PointLight(0x0075ff, 1.8, 30);
+    visPointLightBlue.position.set(5, 6, -3);
+    threeScene.add(visPointLightBlue);
+
+    // =========================================================================
+    // GAYA 1: AUDIOFABRIC 3D WAVE (Terinspirasi dari rolyatmax/audiofabric)
+    // Jaring gelombang terrain/fabric 3D dengan perambatan riwayat frekuensi FFT & vertex color
+    // =========================================================================
+    visFabricGroup = new THREE.Group();
+    visualizer3DGroup.add(visFabricGroup);
+
+    visFabricHistory = [];
+    for (let r = 0; r < VIS_FABRIC_ROWS; r++) {
+        visFabricHistory.push(new Float32Array(VIS_FABRIC_COLS));
+    }
+
+    const fabricWidth = 6.6;
+    const fabricDepth = 4.6;
+    const fabricGeo = new THREE.PlaneGeometry(fabricWidth, fabricDepth, VIS_FABRIC_COLS - 1, VIS_FABRIC_ROWS - 1);
+    fabricGeo.rotateX(-Math.PI / 2);
+
+    const vertCount = fabricGeo.attributes.position.count;
+    const initialColors = new Float32Array(vertCount * 3);
+    for (let i = 0; i < vertCount; i++) {
+        initialColors[i * 3] = 0.0;
+        initialColors[i * 3 + 1] = 0.46;
+        initialColors[i * 3 + 2] = 0.95;
+    }
+    fabricGeo.setAttribute('color', new THREE.BufferAttribute(initialColors, 3));
+
+    const fabricSurfMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.32,
+        metalness: 0.65,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.84,
+        flatShading: true
+    });
+    visFabricSurfaceMesh = new THREE.Mesh(fabricGeo, fabricSurfMat);
+    visFabricSurfaceMesh.position.y = -0.35;
+    visFabricGroup.add(visFabricSurfaceMesh);
+
+    const fabricWireMat = new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.95
+    });
+    visFabricWireMesh = new THREE.Mesh(fabricGeo, fabricWireMat);
+    visFabricWireMesh.position.y = -0.342;
+    visFabricGroup.add(visFabricWireMesh);
+
+    // =========================================================================
+    // GAYA 2: 3D SPECTRUM + PEAK-HOLD CAPS (Terinspirasi dari wayou/3D_Audio_Spectrum_VIsualizer)
+    // 32 Pilar 3D berkilau dengan balok penahan puncak (Peak Caps) yang turun mengikuti gravitasi + pantulan bawah
+    // =========================================================================
+    visWayouGroup = new THREE.Group();
+    visualizer3DGroup.add(visWayouGroup);
+    visWayouBars = [];
+    visWayouReflections = [];
+    visWayouCaps = [];
+    visWayouCapHeights = new Float32Array(32);
+    visWayouCapVelocities = new Float32Array(32);
+
+    const numWayouBars = 32;
+    const barW = 0.145;
+    const barD = 0.28;
+    const spacingX = 0.21;
+    const startX = -((numWayouBars - 1) * spacingX) / 2;
+
+    const wayouBarGeo = new THREE.BoxGeometry(barW, 1.0, barD);
+    wayouBarGeo.translate(0, 0.5, 0); // titik tumpu di dasar y=0
+
+    const wayouRefGeo = new THREE.BoxGeometry(barW, 1.0, barD);
+    wayouRefGeo.translate(0, -0.5, 0); // pantulan tumbuh ke bawah
+
+    const wayouCapGeo = new THREE.BoxGeometry(barW * 1.04, 0.08, barD * 1.04);
+
+    for (let i = 0; i < numWayouBars; i++) {
+        const ratio = i / (numWayouBars - 1);
+        const barColor = new THREE.Color().setHSL(0.39 + (ratio * 0.20), 0.94, 0.48);
+
+        const barMat = new THREE.MeshStandardMaterial({
+            color: barColor,
+            emissive: barColor,
+            emissiveIntensity: 0.3,
+            roughness: 0.18,
+            metalness: 0.78
+        });
+        const barMesh = new THREE.Mesh(wayouBarGeo, barMat);
+        const xPos = startX + (i * spacingX);
+        // Sedikit lengkungan busur 3D agar tampak megah saat diputar 360 derajat
+        const zCurve = Math.sin(ratio * Math.PI) * -0.45 + 0.2;
+        barMesh.position.set(xPos, -0.45, zCurve);
+        barMesh.scale.y = 0.12;
+        visWayouGroup.add(barMesh);
+        visWayouBars.push(barMesh);
+
+        // Pantulan lantai transparan (Floor Mirror Reflection ala Wayou)
+        const refMat = new THREE.MeshBasicMaterial({
+            color: barColor,
+            transparent: true,
+            opacity: 0.22
+        });
+        const refMesh = new THREE.Mesh(wayouRefGeo, refMat);
+        refMesh.position.set(xPos, -0.50, zCurve);
+        refMesh.scale.y = 0.06;
+        visWayouGroup.add(refMesh);
+        visWayouReflections.push(refMesh);
+
+        // Balok Peak-Hold Cap melayang di atas tiang
+        const capMat = new THREE.MeshStandardMaterial({
+            color: 0xf0f2f5,
+            emissive: 0x00c853,
+            emissiveIntensity: 0.65,
+            roughness: 0.15,
+            metalness: 0.9
+        });
+        const capMesh = new THREE.Mesh(wayouCapGeo, capMat);
+        capMesh.position.set(xPos, -0.45 + 0.18, zCurve);
+        visWayouGroup.add(capMesh);
+        visWayouCaps.push(capMesh);
+        visWayouCapHeights[i] = 0.18;
+        visWayouCapVelocities[i] = 0;
+    }
+
+    // Garis neon pembatas cermin lantai pada mode Wayou
+    const lineGeo = new THREE.BoxGeometry(6.8, 0.025, 0.04);
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0x0075ff, transparent: true, opacity: 0.65 });
+    const mirrorLine = new THREE.Mesh(lineGeo, lineMat);
+    mirrorLine.position.set(0, -0.475, 0.0);
+    visWayouGroup.add(mirrorLine);
+
+    // =========================================================================
+    // GAYA 3: 3D MORPHING ENERGY SPHERE (Top GitHub Three.js Vertex Displacement Visualizer)
+    // Bola poligon 3D yang setiap titik vertex-nya berombak mengikuti frekuensi Bass, Mid, dan Treble
+    // =========================================================================
+    visSphereGroup = new THREE.Group();
+    visualizer3DGroup.add(visSphereGroup);
+
+    const sphereGeo = new THREE.IcosahedronGeometry(1.45, 4);
+    const posAttr = sphereGeo.attributes.position;
+    visMorphBasePositions = new Float32Array(posAttr.array.length);
+    visMorphBasePositions.set(posAttr.array);
+
+    const sphereColors = new Float32Array(posAttr.count * 3);
+    for (let i = 0; i < posAttr.count; i++) {
+        sphereColors[i * 3] = 0.0;
+        sphereColors[i * 3 + 1] = 0.7;
+        sphereColors[i * 3 + 2] = 0.45;
+    }
+    sphereGeo.setAttribute('color', new THREE.BufferAttribute(sphereColors, 3));
+
+    const sphereMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.24,
+        metalness: 0.75,
+        flatShading: true
+    });
+    visMorphSphereMesh = new THREE.Mesh(sphereGeo, sphereMat);
+    visMorphSphereMesh.position.y = 0.25;
+    visSphereGroup.add(visMorphSphereMesh);
+
+    const sphereWireMat = new THREE.MeshBasicMaterial({
+        color: 0x33d17a,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.32
+    });
+    visMorphWireMesh = new THREE.Mesh(sphereGeo, sphereWireMat);
+    visMorphWireMesh.position.y = 0.25;
+    visMorphWireMesh.scale.set(1.015, 1.015, 1.015);
+    visSphereGroup.add(visMorphWireMesh);
+
+    const innerTorusGeo = new THREE.TorusGeometry(2.15, 0.022, 16, 84);
+    const innerTorusMat = new THREE.MeshBasicMaterial({ color: 0x0075ff, transparent: true, opacity: 0.75 });
+    visInnerWaveRing = new THREE.Mesh(innerTorusGeo, innerTorusMat);
+    visInnerWaveRing.rotation.x = Math.PI / 2;
+    visInnerWaveRing.position.y = 0.25;
+    visSphereGroup.add(visInnerWaveRing);
+
+    const outerTorusGeo = new THREE.TorusGeometry(2.55, 0.022, 16, 96);
+    const outerTorusMat = new THREE.MeshBasicMaterial({ color: 0x00b24b, transparent: true, opacity: 0.65 });
+    visOuterWaveRing = new THREE.Mesh(outerTorusGeo, outerTorusMat);
+    visOuterWaveRing.rotation.x = Math.PI / 3;
+    visOuterWaveRing.position.y = 0.25;
+    visSphereGroup.add(visOuterWaveRing);
+
+    applyVisualizerBarLayout(current3DVisualizerStyle);
+}
+
+function updateVisualizer3DFrame() {
+    if (!visualizer3DGroup || !visualizer3DGroup.visible) return;
+    visClockTime += 0.038;
+
+    let hasRealFftSignal = false;
+    if (isAudioPlaying && audioAnalyser && audioFreqData) {
+        try {
+            audioAnalyser.getByteFrequencyData(audioFreqData);
+            let energyCheck = 0;
+            for (let i = 0; i < 48; i++) {
+                energyCheck += audioFreqData[i];
+            }
+            hasRealFftSignal = (energyCheck > 10);
+        } catch (e) {}
+    }
+
+    const totalBands = 48;
+    let bassSum = 0;
+    let midSum = 0;
+    let trebleSum = 0;
+
+    for (let i = 0; i < totalBands; i++) {
+        let targetNorm = 0.04;
+        if (isAudioPlaying) {
+            if (hasRealFftSignal) {
+                const binA = Math.min(audioFreqData.length - 1, Math.floor(i * 1.65));
+                const binB = Math.min(audioFreqData.length - 1, binA + 1);
+                const rawVal = ((audioFreqData[binA] + audioFreqData[binB]) * 0.5) / 255;
+                const freqBoost = 1.0 + (i / totalBands) * 0.55;
+                targetNorm = Math.min(1.0, Math.max(0.05, Math.pow(rawVal, 1.12) * freqBoost));
+            } else {
+                const wave1 = Math.sin(visClockTime * 3.6 + i * 0.32) * 0.5 + 0.5;
+                const wave2 = Math.cos(visClockTime * 5.4 - i * 0.21) * 0.5 + 0.5;
+                const beatPulse = Math.pow(Math.sin(visClockTime * 2.2) * 0.5 + 0.5, 2);
+                targetNorm = Math.min(1.0, 0.1 + (wave1 * 0.45 + wave2 * 0.28) * (0.5 + beatPulse * 0.65));
+            }
+        } else {
+            targetNorm = 0.04 + Math.sin(visClockTime * 1.1 + i * 0.22) * 0.02;
+        }
+
+        const lerpRate = isAudioPlaying ? 0.34 : 0.14;
+        visSmoothedBins[i] = THREE.MathUtils.lerp(visSmoothedBins[i] || 0.05, targetNorm, lerpRate);
+        const lv = visSmoothedBins[i];
+
+        if (i < 10) bassSum += lv;
+        else if (i < 28) midSum += lv;
+        else trebleSum += lv;
+    }
+
+    const bassLevel = Math.min(1.0, bassSum / 10);
+    const midLevel = Math.min(1.0, midSum / 18);
+    const trebleLevel = Math.min(1.0, trebleSum / 20);
+
+    // -------------------------------------------------------------------------
+    // UPDATE GAYA 1: AUDIOFABRIC 3D WAVE (rolyatmax/audiofabric)
+    // -------------------------------------------------------------------------
+    if (current3DVisualizerStyle === 'fabric' && visFabricSurfaceMesh && visFabricHistory.length === VIS_FABRIC_ROWS) {
+        // Geser riwayat gelombang dari baris depan ke baris belakang (propagasi gelombang 3D)
+        for (let r = VIS_FABRIC_ROWS - 1; r > 0; r--) {
+            const dst = visFabricHistory[r];
+            const src = visFabricHistory[r - 1];
+            for (let c = 0; c < VIS_FABRIC_COLS; c++) {
+                dst[c] = src[c] * 0.965;
+            }
+        }
+
+        // Baris terdepan (r = 0) diisi oleh spektrum frekuensi saat ini (simetris kiri-tengah-kanan)
+        const frontRow = visFabricHistory[0];
+        const halfCols = (VIS_FABRIC_COLS - 1) / 2;
+        for (let c = 0; c < VIS_FABRIC_COLS; c++) {
+            const distFromCenter = Math.abs(c - halfCols) / halfCols; // 0 di tengah (Bass/Mid), 1 di tepi (Treble)
+            const bandIdx = Math.min(totalBands - 1, Math.floor(distFromCenter * 36));
+            const envelope = Math.cos(distFromCenter * Math.PI * 0.46); // pinggiran meruncing halus seperti kain
+            const ripple = Math.sin(visClockTime * 2.5 + c * 0.28) * 0.05;
+            frontRow[c] = (visSmoothedBins[bandIdx] * 2.15 * envelope) + ripple;
+        }
+
+        const geo = visFabricSurfaceMesh.geometry;
+        const pos = geo.attributes.position;
+        const col = geo.attributes.color;
+
+        for (let r = 0; r < VIS_FABRIC_ROWS; r++) {
+            const rowData = visFabricHistory[r];
+            const depthFade = 1.0 - (r / VIS_FABRIC_ROWS) * 0.35;
+            for (let c = 0; c < VIS_FABRIC_COLS; c++) {
+                const vIdx = r * VIS_FABRIC_COLS + c;
+                const h = rowData[c] * depthFade;
+                pos.setY(vIdx, h);
+
+                // Warna vertex dinamis: Lembah Biru Elektrik (#0075ff) -> Punggung Bukit Hijau Minima (#00b24b) -> Puncak Neon Cerah (#66ffb2)
+                const normH = Math.max(0, Math.min(1, h / 1.85));
+                const rCol = normH * 0.22;
+                const gCol = 0.42 + (normH * 0.56);
+                const bCol = 0.96 - (normH * 0.62);
+                col.setXYZ(vIdx, rCol, gCol, bCol);
+            }
+        }
+        pos.needsUpdate = true;
+        col.needsUpdate = true;
+        geo.computeVertexNormals();
+    }
+
+    // -------------------------------------------------------------------------
+    // UPDATE GAYA 2: 3D SPECTRUM + PEAK-HOLD CAPS (wayou/3D_Audio_Spectrum_VIsualizer)
+    // -------------------------------------------------------------------------
+    if (current3DVisualizerStyle === 'wayou' && visWayouBars.length > 0) {
+        const nBars = visWayouBars.length;
+        for (let i = 0; i < nBars; i++) {
+            const bandIdx = Math.min(totalBands - 1, Math.floor((i / nBars) * 38));
+            const val = visSmoothedBins[bandIdx];
+            const barH = Math.max(0.10, val * 2.65);
+
+            const bar = visWayouBars[i];
+            bar.scale.y = barH;
+            if (bar.material) {
+                bar.material.emissiveIntensity = 0.22 + (val * 0.85);
+            }
+
+            const ref = visWayouReflections[i];
+            if (ref) {
+                ref.scale.y = barH * 0.42;
+            }
+
+            // Fisika gravitasi pada Peak-Hold Cap di atas tiap tiang 3D
+            const cap = visWayouCaps[i];
+            if (cap) {
+                if (barH >= visWayouCapHeights[i]) {
+                    visWayouCapHeights[i] = barH + 0.06;
+                    visWayouCapVelocities[i] = 0.0;
+                } else {
+                    visWayouCapVelocities[i] += 0.0028; // percepatan gravitasi halus
+                    visWayouCapHeights[i] = Math.max(barH + 0.05, visWayouCapHeights[i] - visWayouCapVelocities[i]);
+                }
+                cap.position.y = -0.45 + visWayouCapHeights[i];
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // UPDATE GAYA 3: 3D MORPHING ENERGY SPHERE (Vertex Displacement)
+    // -------------------------------------------------------------------------
+    if (current3DVisualizerStyle === 'sphere' && visMorphSphereMesh && visMorphBasePositions) {
+        const geo = visMorphSphereMesh.geometry;
+        const pos = geo.attributes.position;
+        const col = geo.attributes.color;
+        const count = pos.count;
+
+        for (let i = 0; i < count; i++) {
+            const bx = visMorphBasePositions[i * 3];
+            const by = visMorphBasePositions[i * 3 + 1];
+            const bz = visMorphBasePositions[i * 3 + 2];
+
+            // Proyeksi posisi normal vertex ke pita frekuensi & gelombang harmonik 3D
+            const bandIdx = Math.min(totalBands - 1, Math.floor(((Math.abs(by) / 1.45)) * 32));
+            const freqAmp = visSmoothedBins[bandIdx];
+            const wave = Math.sin(bx * 3.2 + visClockTime * 3.0) * Math.cos(bz * 3.2 - visClockTime * 2.4);
+            const disp = 1.0 + (bassLevel * 0.22) + (freqAmp * 0.42 * (0.5 + 0.5 * wave));
+
+            pos.setXYZ(i, bx * disp, by * disp, bz * disp);
+
+            const intensity = Math.max(0, Math.min(1, (disp - 0.95) * 2.1));
+            col.setXYZ(i, intensity * 0.18, 0.45 + intensity * 0.52, 0.95 - intensity * 0.58);
+        }
+        pos.needsUpdate = true;
+        col.needsUpdate = true;
+        geo.computeVertexNormals();
+
+        visMorphSphereMesh.rotation.y += isAudioPlaying ? (0.008 + bassLevel * 0.02) : 0.003;
+        visMorphWireMesh.rotation.y = visMorphSphereMesh.rotation.y;
+
+        if (visInnerWaveRing) {
+            visInnerWaveRing.rotation.z += 0.015 + midLevel * 0.025;
+            visInnerWaveRing.rotation.y = Math.sin(visClockTime * 1.5) * 0.35;
+        }
+        if (visOuterWaveRing) {
+            visOuterWaveRing.rotation.z -= 0.012 + bassLevel * 0.02;
+            visOuterWaveRing.rotation.x = (Math.PI / 3) + Math.cos(visClockTime * 1.2) * 0.25;
+        }
+    }
+
+    // Update indikator HUD Bass / Mid / High di pojok kanan atas kanvas
+    const meterBass = document.getElementById('vis3dMeterBass');
+    const meterMid = document.getElementById('vis3dMeterMid');
+    const meterTreble = document.getElementById('vis3dMeterTreble');
+    if (meterBass) meterBass.style.width = `${Math.round(12 + bassLevel * 88)}%`;
+    if (meterMid) meterMid.style.width = `${Math.round(12 + midLevel * 88)}%`;
+    if (meterTreble) meterTreble.style.width = `${Math.round(12 + trebleLevel * 88)}%`;
+}
+
+function switch3DSceneMode(mode = 'vinyl') {
+    current3DSceneMode = (mode === 'visualizer') ? 'visualizer' : 'vinyl';
+    const isVis = (current3DSceneMode === 'visualizer');
+
+    if (isVis) {
+        ensureAudioAnalyserConnected();
+    }
+
+    if (turntableGroup) turntableGroup.visible = !isVis;
+    if (visualizer3DGroup) visualizer3DGroup.visible = isVis;
+
+    // Update tombol tab 3D Mode
+    const btnVinyl = document.getElementById('btn3dModeVinyl');
+    const btnVis = document.getElementById('btn3dModeVisualizer');
+    const styleSwitcher = document.getElementById('vis3dStyleSwitcher');
+    const liveMeters = document.getElementById('vis3dLiveMeters');
+    const heading = document.getElementById('vinylModalHeading');
+    const modePill = document.getElementById('vinylModalModePill');
+    const hintText = document.getElementById('vinyl3dHintText');
+
+    if (btnVinyl) {
+        btnVinyl.className = !isVis
+            ? 'flex-1 sm:flex-initial h-8 px-3 rounded-[8px] bg-[#00b24b] text-white text-[12px] font-semibold transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap'
+            : 'flex-1 sm:flex-initial h-8 px-3 rounded-[8px] bg-[#2e3035] hover:bg-[#383b42] text-[#9aa1b1] hover:text-[#f0f2f5] border border-[#2d2f33] text-[12px] font-semibold transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap';
+    }
+    if (btnVis) {
+        btnVis.className = isVis
+            ? 'flex-1 sm:flex-initial h-8 px-3 rounded-[8px] bg-[#0075ff] text-white text-[12px] font-semibold transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap'
+            : 'flex-1 sm:flex-initial h-8 px-3 rounded-[8px] bg-[#2e3035] hover:bg-[#383b42] text-[#9aa1b1] hover:text-[#f0f2f5] border border-[#2d2f33] text-[12px] font-semibold transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap';
+    }
+    if (styleSwitcher) {
+        styleSwitcher.classList.toggle('hidden', !isVis);
+        styleSwitcher.classList.toggle('flex', isVis);
+    }
+    if (liveMeters) {
+        liveMeters.classList.toggle('hidden', !isVis);
+        liveMeters.classList.toggle('flex', isVis);
+    }
+    if (heading) {
+        heading.textContent = isVis ? 'Objek 3D Audio Visualizer' : 'Objek 3D Piringan Hitam';
+    }
+    if (modePill) {
+        modePill.textContent = isVis ? 'Real-Time 3D FFT Spectrum' : 'Turntable Interaktif';
+    }
+    if (hintText) {
+        hintText.innerHTML = '<strong class="text-[#f0f2f5]">Klik</strong> Play/Pause • <strong class="text-[#f0f2f5]">Geser</strong> Rotasi 3D';
+    }
+
+    updatePlayIcons(isAudioPlaying);
+}
+
+function switch3DVisualizerStyle(style = 'fabric') {
+    if (style === 'wayou' || style === 'matrix') {
+        current3DVisualizerStyle = 'wayou';
+    } else if (style === 'sphere') {
+        current3DVisualizerStyle = 'sphere';
+    } else {
+        current3DVisualizerStyle = 'fabric';
+    }
+    applyVisualizerBarLayout(current3DVisualizerStyle);
+
+    const activeCls = 'px-2.5 py-1 rounded-[6px] bg-[#0075ff] text-white text-[11px] font-semibold transition-colors whitespace-nowrap';
+    const inactiveCls = 'px-2.5 py-1 rounded-[6px] text-[#9aa1b1] hover:text-[#f0f2f5] text-[11px] font-semibold transition-colors whitespace-nowrap';
+
+    const btnFabric = document.getElementById('btnVisStyleFabric');
+    const btnWayou = document.getElementById('btnVisStyleWayou');
+    const btnSphere = document.getElementById('btnVisStyleSphere');
+    if (btnFabric) btnFabric.className = (current3DVisualizerStyle === 'fabric') ? activeCls : inactiveCls;
+    if (btnWayou) btnWayou.className = (current3DVisualizerStyle === 'wayou') ? activeCls : inactiveCls;
+    if (btnSphere) btnSphere.className = (current3DVisualizerStyle === 'sphere') ? activeCls : inactiveCls;
+}
+
+function renderVinylFrame() {
+    if (!isVinylRenderLoopActive) {
+        vinylAnimFrameId = null;
+        return;
+    }
+    vinylAnimFrameId = requestAnimationFrame(renderVinylFrame);
+
+    if (current3DSceneMode === 'visualizer') {
+        updateVisualizer3DFrame();
+    } else {
+        // Spin Vinyl when playing
+        if (isAudioPlaying && vinylMesh) {
+            vinylMesh.rotation.y += vinylRotationSpeed;
+            if (tonearmMesh) {
+                tonearmMesh.rotation.y = THREE.MathUtils.lerp(tonearmMesh.rotation.y, 0.12, 0.05);
+            }
+        } else if (tonearmMesh) {
+            tonearmMesh.rotation.y = THREE.MathUtils.lerp(tonearmMesh.rotation.y, 0.0, 0.05);
+        }
+    }
+
+    if (threeRenderer && threeScene && threeCamera) {
+        threeRenderer.render(threeScene, threeCamera);
+    }
+}
+
+function startVinylRenderLoop() {
+    if (isVinylRenderLoopActive) return;
+    isVinylRenderLoopActive = true;
+    renderVinylFrame();
+}
+
+function stopVinylRenderLoop() {
+    isVinylRenderLoopActive = false;
+    if (vinylAnimFrameId !== null) {
+        cancelAnimationFrame(vinylAnimFrameId);
+        vinylAnimFrameId = null;
+    }
+}
+
 function initThreeJSVinyl() {
+    if (isThreeVinylInitialized || typeof THREE === 'undefined') return;
     const container = document.getElementById('vinyl3dContainer');
     if (!container) return;
 
+    isThreeVinylInitialized = true;
     const width = container.clientWidth || 600;
     const height = container.clientHeight || 320;
 
@@ -1199,7 +1887,10 @@ function initThreeJSVinyl() {
     threeRenderer.shadowMap.enabled = true;
     threeRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    container.innerHTML = '';
+    const loadingText = document.getElementById('vinylLoadingText');
+    if (loadingText) loadingText.remove();
+    const oldCanvas = container.querySelector('canvas');
+    if (oldCanvas) oldCanvas.remove();
     container.appendChild(threeRenderer.domElement);
 
     // 4. Lights
@@ -1297,35 +1988,80 @@ function initThreeJSVinyl() {
     const baseArm = new THREE.Mesh(baseArmGeo, baseArmMat);
     tonearmGroup.add(baseArm);
 
-    // Counterweight
-    const counterGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.35, 24);
+    // Chrome Arm Rod & Connected Counterweight (Aligned along the same vector over the black vinyl grooves)
+    const armStart = new THREE.Vector3(0.18, 0.23, 0.48);
+    const armEnd = new THREE.Vector3(-0.85, 0.17, -2.25);
+    const armVec = new THREE.Vector3().subVectors(armEnd, armStart);
+    const armMid = new THREE.Vector3().addVectors(armStart, armEnd).multiplyScalar(0.5);
+    const armQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), armVec.clone().normalize());
+
+    const counterGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.34, 24);
     const counterMat = new THREE.MeshStandardMaterial({ color: 0x141415, roughness: 0.4, metalness: 0.9 });
     const counter = new THREE.Mesh(counterGeo, counterMat);
-    counter.rotation.x = Math.PI / 2;
-    counter.position.set(0.35, 0.15, 0.65);
+    counter.position.set(0.14, 0.23, 0.37);
+    counter.quaternion.copy(armQuat);
     tonearmGroup.add(counter);
 
-    // Chrome Arm Rod
-    const rodGeo = new THREE.CylinderGeometry(0.045, 0.045, 3.1, 16);
+    const rodGeo = new THREE.CylinderGeometry(0.045, 0.045, armVec.length(), 16);
     const rodMat = new THREE.MeshStandardMaterial({ color: 0xf0f2f5, roughness: 0.1, metalness: 0.95 });
     const rod = new THREE.Mesh(rodGeo, rodMat);
-    rod.rotation.z = Math.PI / 2.3;
-    rod.rotation.y = -Math.PI / 6.2;
-    rod.position.set(-1.1, 0.26, -0.9);
+    rod.position.copy(armMid);
+    rod.quaternion.copy(armQuat);
     tonearmGroup.add(rod);
 
     // Action Green Stylus Cartridge
     const cartGeo = new THREE.BoxGeometry(0.18, 0.12, 0.35);
     const cartMat = new THREE.MeshStandardMaterial({ color: 0x00b24b, roughness: 0.3, metalness: 0.8 });
     const cart = new THREE.Mesh(cartGeo, cartMat);
-    cart.position.set(-2.25, 0.11, -1.8);
-    cart.rotation.y = -Math.PI / 6;
+    cart.position.set(-0.85, 0.13, -2.25);
+    cart.rotation.y = Math.atan2(-armVec.x, -armVec.z);
     tonearmGroup.add(cart);
 
     tonearmMesh = tonearmGroup;
     turntableGroup.add(tonearmMesh);
 
-    // Initial Vinyl Center Label
+    // Muat model 3D Blender (.glb) hasil ekspor dari blender/minima_vinyl_turntable.blend jika GLTFLoader tersedia
+    if (typeof THREE.GLTFLoader === 'function') {
+        const gltfLoader = new THREE.GLTFLoader();
+        gltfLoader.load(
+            '/models/minima_vinyl_turntable.glb?v=2',
+            (gltf) => {
+                if (!gltf || !gltf.scene || !turntableGroup) return;
+                const blenderRoot = gltf.scene;
+                const bVinyl = blenderRoot.getObjectByName('Vinyl_Record_Disc');
+                const bTonearm = blenderRoot.getObjectByName('Tonearm_Assembly');
+                const bStaticLabel = blenderRoot.getObjectByName('Vinyl_Center_Label');
+
+                if (bVinyl && bTonearm) {
+                    if (bStaticLabel) {
+                        bStaticLabel.visible = false;
+                    }
+                    // Ganti isi turntableGroup dengan model 3D asli dari Blender (.glb)
+                    while (turntableGroup.children.length > 0) {
+                        turntableGroup.remove(turntableGroup.children[0]);
+                    }
+                    turntableGroup.add(blenderRoot);
+                    vinylMesh = bVinyl;
+                    tonearmMesh = bTonearm;
+                    vinylLabelMesh = null;
+                    vinylLabelGroup = null;
+                    currentAppliedVinylUrl = null;
+
+                    const activeCover = (currentSong && currentSong.cover) ? currentSong.cover : '/image/queen1.jpg';
+                    updateVinylTexture(activeCover);
+                }
+            },
+            undefined,
+            () => {
+                // Tetap gunakan fallback mesh Three.js jika file .glb gagal dimuat
+            }
+        );
+    }
+
+    // Bangun juga grup 3D Audio Visualizer di dalam scene yang sama (tanpa overhead WebGL context kedua)
+    buildThreeJSVisualizerScene();
+
+    // Initial Vinyl & Visualizer Center Label
     if (currentSong && currentSong.cover) {
         updateVinylTexture(currentSong.cover);
     } else {
@@ -1369,6 +2105,10 @@ function initThreeJSVinyl() {
 
         turntableGroup.rotation.y = turntableYaw;
         turntableGroup.rotation.x = turntablePitch;
+        if (visualizer3DGroup) {
+            visualizer3DGroup.rotation.y = turntableYaw;
+            visualizer3DGroup.rotation.x = turntablePitch;
+        }
 
         dragStart = { x: e.clientX, y: e.clientY };
     });
@@ -1398,6 +2138,10 @@ function initThreeJSVinyl() {
 
         turntableGroup.rotation.y = turntableYaw;
         turntableGroup.rotation.x = turntablePitch;
+        if (visualizer3DGroup) {
+            visualizer3DGroup.rotation.y = turntableYaw;
+            visualizer3DGroup.rotation.x = turntablePitch;
+        }
 
         dragStart = { x: touch.clientX, y: touch.clientY };
     }, { passive: true });
@@ -1409,24 +2153,6 @@ function initThreeJSVinyl() {
         isDragging = false;
     });
 
-    // 6. Animation Loop
-    function animate() {
-        requestAnimationFrame(animate);
-
-        // Spin Vinyl when playing
-        if (isAudioPlaying && vinylMesh) {
-            vinylMesh.rotation.y += vinylRotationSpeed;
-            if (tonearmMesh) {
-                tonearmMesh.rotation.y = THREE.MathUtils.lerp(tonearmMesh.rotation.y, 0.36, 0.05);
-            }
-        } else if (tonearmMesh) {
-            tonearmMesh.rotation.y = THREE.MathUtils.lerp(tonearmMesh.rotation.y, 0.0, 0.05);
-        }
-
-        threeRenderer.render(threeScene, threeCamera);
-    }
-    animate();
-
     window.addEventListener('resize', onWindowResize);
 }
 
@@ -1435,8 +2161,15 @@ let vinylTextureCache = new Map();
 let activeVinylRequestId = 0;
 let vinylLabelMesh = null;
 let vinylLabelGroup = null;
-const threeTextureLoader = new THREE.TextureLoader();
-threeTextureLoader.crossOrigin = 'anonymous';
+let threeTextureLoader = null;
+
+function getThreeTextureLoader() {
+    if (!threeTextureLoader && typeof THREE !== 'undefined') {
+        threeTextureLoader = new THREE.TextureLoader();
+        threeTextureLoader.crossOrigin = 'anonymous';
+    }
+    return threeTextureLoader;
+}
 
 function normalizeImageUrl(url) {
     if (!url || typeof url !== 'string' || url.trim() === '') {
@@ -1513,10 +2246,19 @@ function ensureVinylLabelStructure() {
 }
 
 function updateVinylTexture(imageUrl) {
-    if (!vinylMesh) return;
+    if (!isThreeVinylInitialized || !vinylMesh) return;
+    const vinylModal = document.getElementById('vinylModal');
+    if (vinylModal && !vinylModal.classList.contains('active') && currentAppliedVinylUrl !== null) {
+        return;
+    }
+
     ensureVinylLabelStructure();
 
     const normalizedUrl = normalizeImageUrl(imageUrl);
+    if (currentAppliedVinylUrl === normalizedUrl && vinylLabelMesh && vinylLabelMesh.material && vinylLabelMesh.material.map) {
+        return;
+    }
+
     const requestId = ++activeVinylRequestId;
 
     const applyTextureToMesh = (texture) => {
@@ -1531,6 +2273,7 @@ function updateVinylTexture(imageUrl) {
             vinylLabelMesh.material.map = texture;
             vinylLabelMesh.material.needsUpdate = true;
             vinylLabelMesh.visible = true;
+            currentAppliedVinylUrl = normalizedUrl;
         }
     };
 
@@ -1556,7 +2299,9 @@ function updateVinylTexture(imageUrl) {
     }
 
     // 3. Muat tekstur via TextureLoader dengan request ID guarding ketat
-    threeTextureLoader.load(
+    const loader = getThreeTextureLoader();
+    if (!loader) return;
+    loader.load(
         normalizedUrl,
         (loadedTexture) => {
             // Jika user sudah berpindah lagu saat gambar ini masih loading, buang tekstur lama
@@ -1596,7 +2341,8 @@ function updateVinylDisplay(title, artist, cover, options = {}) {
 
     updateVinylTexture(finalCover);
 
-    if (currentSong && !options.skipLyricsLoad) {
+    const lyricsModal = document.getElementById('lyricsModal');
+    if (currentSong && !options.skipLyricsLoad && isModalTrulyOpen(lyricsModal)) {
         if (currentLyricsSongId !== currentSong.id || currentLyricsLines.length === 0) {
             loadSongLyrics(currentSong);
         } else {
@@ -1651,6 +2397,11 @@ function openVinylModal() {
     modal.classList.add('active');
     lockBodyScroll();
 
+    // Inisialisasi scene 3D secara lazy saat pertama kali dibuka & jalankan render loop hanya selama modal terbuka
+    initThreeJSVinyl();
+    onWindowResize();
+    startVinylRenderLoop();
+
     if (!currentSong) {
         if (currentSongQueue && currentSongQueue.length > 0) {
             const first = currentSongQueue[0];
@@ -1673,6 +2424,9 @@ function closeVinylModal() {
     updatePlayIcons(isAudioPlaying);
     setTimeout(() => {
         modal.classList.remove('active', 'modal-closing');
+        if (!modal.classList.contains('active')) {
+            stopVinylRenderLoop();
+        }
         unlockBodyScroll();
     }, 220);
 }
@@ -1692,6 +2446,11 @@ function openVinylWithSong(title, artist, cover, id, audioUrl, videoId) {
 
     // 2. Buka modal piringan hitam 3D
     openVinylModal();
+}
+
+function openVisualizer3DWithSong(title, artist, cover, id, audioUrl, videoId) {
+    openVinylWithSong(title, artist, cover, id, audioUrl, videoId);
+    switch3DSceneMode('visualizer');
 }
 
 /* ==================== 3.5 LIVE SYNCED LYRICS MODAL (SPOTIFY / YT MUSIC STYLE) ==================== */
@@ -1906,10 +2665,9 @@ function loadSongLyrics(song) {
     const reqId = ++activeLyricsRequestId;
     const dur = Math.round(getCurrentAudioDuration() || 0);
 
-    // Prioritaskan file JSON lirik statis (/lyrics/{id}.json) untuk respon instan <1ms tanpa antrean PHP
+    // Prioritaskan file JSON lirik statis (/lyrics/{id}.json) dengan promise deduplication agar respon instan <1ms
     const fetchLyricsData = song.id
-        ? fetch(`/lyrics/${song.id}.json?v=5`)
-            .then(r => (r.ok ? r.json() : Promise.reject()))
+        ? fetchStaticLyricsOnce(song.id)
             .then(staticData => {
                 if (staticData && (staticData.syncedLyrics || staticData.plainLyrics || staticData.instrumental)) {
                     return staticData;
@@ -2003,8 +2761,34 @@ function renderLyricsLines(song) {
     `).join('');
 }
 
+function setLyricLineElementState(idx, isActive) {
+    const el = document.getElementById(`lyric-line-${idx}`);
+    if (!el) return;
+    const textEl = el.querySelector('.lyric-text');
+    const isInst = Boolean(currentLyricsLines[idx] && currentLyricsLines[idx].isInstrumental);
+    const instClasses = isInst ? ' italic tracking-widest' : '';
+
+    if (isActive) {
+        el.className = 'lyric-line active-lyric-line cursor-pointer px-4 py-2.5 rounded-xl transition-colors duration-200 flex items-center justify-center bg-white/[0.03]';
+        if (textEl) {
+            textEl.className = `lyric-text text-center font-black text-xl sm:text-2xl text-white scale-[1.03] leading-snug transition-all duration-200${instClasses}`;
+        }
+    } else {
+        el.className = 'lyric-line cursor-pointer px-4 py-2 rounded-xl transition-colors duration-200 flex items-center justify-center hover:bg-white/5 group';
+        if (textEl) {
+            textEl.className = `lyric-text text-center font-semibold text-base sm:text-lg text-slate-500 group-hover:text-slate-200 leading-snug transition-all duration-200${instClasses}`;
+        }
+    }
+}
+
 function syncActiveLyricLine(currentSeconds, forceInstantScroll = false, forcedIndex = null) {
     if (!currentLyricsLines || currentLyricsLines.length === 0) return;
+
+    // Jangan lakukan operasi DOM & scroll ketika modal lirik sedang tertutup
+    if (!forceInstantScroll) {
+        const lyricsModal = document.getElementById('lyricsModal');
+        if (!isModalTrulyOpen(lyricsModal)) return;
+    }
 
     let newIndex = 0;
     if (typeof forcedIndex === 'number' && forcedIndex >= 0 && forcedIndex < currentLyricsLines.length) {
@@ -2025,27 +2809,21 @@ function syncActiveLyricLine(currentSeconds, forceInstantScroll = false, forcedI
         return;
     }
 
+    const prevIndex = activeLyricIndex;
     activeLyricIndex = newIndex;
     const container = document.getElementById('lyricsScrollContainer');
     if (!container) return;
 
-    currentLyricsLines.forEach((_, idx) => {
-        const el = document.getElementById(`lyric-line-${idx}`);
-        if (!el) return;
-        const textEl = el.querySelector('.lyric-text');
-
-        if (idx === activeLyricIndex) {
-            el.className = 'lyric-line active-lyric-line cursor-pointer px-4 py-2.5 rounded-xl transition-colors duration-200 flex items-center justify-center bg-white/[0.03]';
-            if (textEl) {
-                textEl.className = 'lyric-text text-center font-black text-xl sm:text-2xl text-white scale-[1.03] leading-snug transition-all duration-200';
-            }
-        } else {
-            el.className = 'lyric-line cursor-pointer px-4 py-2 rounded-xl transition-colors duration-200 flex items-center justify-center hover:bg-white/5 group';
-            if (textEl) {
-                textEl.className = 'lyric-text text-center font-semibold text-base sm:text-lg text-slate-500 group-hover:text-slate-200 leading-snug transition-all duration-200';
-            }
+    if (forceInstantScroll || prevIndex < 0) {
+        currentLyricsLines.forEach((_, idx) => {
+            setLyricLineElementState(idx, idx === activeLyricIndex);
+        });
+    } else {
+        if (prevIndex !== activeLyricIndex) {
+            setLyricLineElementState(prevIndex, false);
         }
-    });
+        setLyricLineElementState(activeLyricIndex, true);
+    }
 
     // Auto-scroll baris lirik yang sedang dinyanyikan tepat ke tengah-tengah layar modal
     const activeEl = document.getElementById(`lyric-line-${activeLyricIndex}`);
@@ -2053,7 +2831,7 @@ function syncActiveLyricLine(currentSeconds, forceInstantScroll = false, forcedI
         const targetScrollTop = activeEl.offsetTop - (container.clientHeight / 2) + (activeEl.clientHeight / 2);
         container.scrollTo({
             top: Math.max(0, targetScrollTop),
-            behavior: forceInstantScroll ? 'smooth' : 'smooth'
+            behavior: 'smooth'
         });
     }
 }
@@ -2135,7 +2913,7 @@ function seekToLyricTime(lyricTimeSec, clickedIndex = null) {
 
         if (!audio.src && currentSong && currentSong.id) {
             currentPlaybackMode = 'html5';
-            audio.src = `/api/musics/${currentSong.id}/stream`;
+            audio.src = getPreferredAudioUrl(currentSong.id, currentSong.audioUrl);
             audio.addEventListener('loadedmetadata', applyHtml5Seek, { once: true });
             audio.load();
             return;
@@ -2157,6 +2935,7 @@ function seekToLyricTime(lyricTimeSec, clickedIndex = null) {
 let currentCatalogPage = 1;
 
 function fetchMusics(page = 1, smoothScroll = false) {
+    hasLoadedDiscoverCatalog = true;
     currentCatalogPage = page;
     const sort = document.getElementById('discoverSortSelect')?.value || currentFilter.sort;
     currentFilter.sort = sort;
@@ -2174,7 +2953,13 @@ function fetchMusics(page = 1, smoothScroll = false) {
     if (!grid) return;
     grid.innerHTML = '<div class="col-span-full py-16 text-center text-[#9aa1b1]"><div class="inline-block w-8 h-8 border-2 border-[#00b24b] border-t-transparent rounded-full animate-spin mb-3"></div><p class="text-sm font-semibold">Memuat lagu untuk halaman ini...</p></div>';
 
-    fetch(url)
+    if (discoverFetchAbortController) {
+        try { discoverFetchAbortController.abort(); } catch (e) {}
+    }
+    discoverFetchAbortController = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const fetchOpts = discoverFetchAbortController ? { signal: discoverFetchAbortController.signal } : {};
+
+    fetch(url, fetchOpts)
         .then(res => res.json())
         .then(data => {
             const songs = data.data || [];
@@ -2183,23 +2968,6 @@ function fetchMusics(page = 1, smoothScroll = false) {
             songs.forEach(s => {
                 window.songDataCache[s.id] = s;
             });
-
-            // Pre-warm tekstur vinyl 3D secara hening di latar belakang
-            if (typeof window.requestIdleCallback === 'function') {
-                window.requestIdleCallback(() => {
-                    songs.slice(0, 8).forEach(s => {
-                        if (s.image) {
-                            const norm = normalizeImageUrl(s.image);
-                            if (!vinylTextureCache.has(norm)) {
-                                threeTextureLoader.load(norm, (tex) => {
-                                    configureThreeTexture(tex);
-                                    vinylTextureCache.set(norm, tex);
-                                }, undefined, () => {});
-                            }
-                        }
-                    });
-                });
-            }
 
             const countBadge = document.getElementById('discoverTotalCount');
             if (countBadge) {
@@ -2217,7 +2985,7 @@ function fetchMusics(page = 1, smoothScroll = false) {
                 <div class="game-tile song-card-animated bg-[#2e3035] rounded-[16px] border border-[#2d2f33] overflow-hidden transition-colors duration-200 group flex flex-col justify-between" style="animation-delay: ${Math.min(idx * 22, 260)}ms;">
                     <!-- Top: Full-Bleed Square Artwork inside 16px rounded corners (design.md game-tile) -->
                     <div class="relative w-full aspect-square bg-[#222428] overflow-hidden cursor-pointer" onclick="openMusicModal(${song.id})">
-                        <img src="${song.image ? '/' + song.image : '/image/queen1.jpg'}" alt="${song.title}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                        <img src="${song.image ? '/' + song.image : '/image/queen1.jpg'}" alt="${song.title}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                         <!-- Overlay Play, 3D, Live Lyrics & Video MV Buttons -->
                         <div class="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                             <button onclick="event.stopPropagation(); playSong(${song.id}, '${escapeQuote(song.title)}', '${escapeQuote(song.artist)}', '/${song.image || 'image/queen1.jpg'}', '${song.audio_url || ''}', '${song.video_id || ''}')" class="w-11 h-11 p-0 leading-none bg-[#00b24b] hover:bg-[#00c853] text-white rounded-full flex items-center justify-center font-bold transition-transform hover:scale-110" title="Putar Lagu">
@@ -2254,6 +3022,7 @@ function fetchMusics(page = 1, smoothScroll = false) {
             renderDiscoverPagination(data);
         })
         .catch(err => {
+            if (err && err.name === 'AbortError') return;
             console.error(err);
             grid.innerHTML = '<div class="col-span-full py-12 text-center text-red-400">Gagal memuat musik.</div>';
         });
@@ -2529,7 +3298,7 @@ function renderSearchSuggestions(data, query) {
                 <div onclick="selectSearchRecommendation('${escapeQuote(artist.name)}', 'artist')"
                     class="suggestion-item flex items-center justify-between p-2 rounded-[10px] hover:bg-[#141415] cursor-pointer transition-colors group">
                     <div class="flex items-center gap-3 truncate">
-                        <img src="${imgSrc}" alt="${artist.name}" onerror="this.src='/image/queen1.jpg'" class="w-9 h-9 rounded-full object-cover border border-[#2d2f33] flex-shrink-0">
+                        <img src="${imgSrc}" alt="${artist.name}" loading="lazy" decoding="async" onerror="this.src='/image/queen1.jpg'" class="w-9 h-9 rounded-full object-cover border border-[#2d2f33] flex-shrink-0">
                         <div class="truncate">
                             <h4 class="text-[14px] font-semibold text-[#f0f2f5] group-hover:text-[#00b24b] transition-colors truncate">
                                 ${escapeHtml(artist.name)}
@@ -2573,7 +3342,7 @@ function renderSearchSuggestions(data, query) {
                 <div onclick="selectSearchRecommendation('${escapeQuote(song.title)}', 'song', ${song.id})"
                     class="suggestion-item flex items-center justify-between p-2 rounded-[10px] hover:bg-[#141415] cursor-pointer transition-colors group">
                     <div class="flex items-center gap-3 truncate">
-                        <img src="${imgSrc}" alt="${song.title}" onerror="this.src='/image/queen1.jpg'" class="w-9 h-9 rounded-[6px] object-cover border border-[#2d2f33] flex-shrink-0">
+                        <img src="${imgSrc}" alt="${song.title}" loading="lazy" decoding="async" onerror="this.src='/image/queen1.jpg'" class="w-9 h-9 rounded-[6px] object-cover border border-[#2d2f33] flex-shrink-0">
                         <div class="truncate">
                             <h4 class="text-[14px] font-semibold text-[#f0f2f5] group-hover:text-[#00b24b] transition-colors truncate">
                                 ${escapeHtml(song.title)}
@@ -2715,6 +3484,16 @@ function renderModalSongData(song) {
             const rawImg = song.image || 'image/queen1.jpg';
             const finalImg = rawImg.startsWith('http') || rawImg.startsWith('/') ? rawImg : '/' + rawImg;
             openVinylWithSong(song.title, song.artist, finalImg, song.id, song.audio_url, song.video_id);
+            switch3DSceneMode('vinyl');
+        };
+    }
+
+    const btn3dVis = document.getElementById('modalOpen3dVisBtn');
+    if (btn3dVis) {
+        btn3dVis.onclick = () => {
+            const rawImg = song.image || 'image/queen1.jpg';
+            const finalImg = rawImg.startsWith('http') || rawImg.startsWith('/') ? rawImg : '/' + rawImg;
+            openVisualizer3DWithSong(song.title, song.artist, finalImg, song.id, song.audio_url, song.video_id);
         };
     }
 
@@ -3041,15 +3820,17 @@ function submitSongReview() {
                 if (modalRating) modalRating.textContent = `★ ${data.new_rating}`;
             }
 
-            // Perbarui list ulasan global di section Ulasan
-            loadReviews();
+            // Perbarui list ulasan global di section Ulasan jika pernah dibuka
+            if (hasLoadedReviewsSection) {
+                loadReviews();
+            }
 
             // Perbarui grid ulasan di halaman Beranda
             refreshHomepageRecentReviews();
 
-            // Perbarui katalog jika fungsi pencarian tersedia
-            if (typeof fetchMusics === 'function') {
-                fetchMusics();
+            // Perbarui katalog hanya jika tab Telusuri sudah dibuka
+            if (hasLoadedDiscoverCatalog && typeof fetchMusics === 'function') {
+                fetchMusics(currentCatalogPage);
             }
         } else {
             showToast(data.message || 'Gagal mengirim ulasan.', 'error');
@@ -3068,55 +3849,79 @@ function submitSongReview() {
 }
 
 /* ==================== 7. PLAYLIST CRUD ==================== */
+function getPlaylistImageSrc(p) {
+    if (!p || !p.image) return '';
+    const cleanPath = p.image.startsWith('/') ? p.image : '/' + p.image;
+    const bust = (window.playlistCoverBust && p.id && window.playlistCoverBust[p.id])
+        || (p.updated_at ? new Date(p.updated_at).getTime() : '');
+    return bust ? `${cleanPath}?v=${bust}` : cleanPath;
+}
+
+function renderPlaylistsGrid(playlists) {
+    const grid = document.getElementById('playlistsGrid');
+    if (!grid) return;
+
+    if (!playlists || playlists.length === 0) {
+        grid.innerHTML = '<div class="col-span-full py-12 text-center text-slate-400">Belum ada playlist. Klik tombol di atas untuk membuat.</div>';
+        return;
+    }
+
+    grid.innerHTML = playlists.map(p => `
+        <div onclick="viewPlaylistDetail(${p.id})" class="game-tile bg-[#2e3035] rounded-[16px] border border-[#2d2f33] overflow-hidden transition-colors cursor-pointer group flex flex-col justify-between">
+            <!-- Top: Full-Bleed Playlist Cover inside 16px rounded corners -->
+            <div class="relative w-full aspect-square bg-[#222428] overflow-hidden flex items-center justify-center text-4xl">
+                ${p.image ? `<img src="${getPlaylistImageSrc(p)}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">` : '<svg class="w-10 h-10 text-[#53575f]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/></svg>'}
+                <button type="button" onclick="event.stopPropagation(); triggerPlaylistImageUpload(${p.id})" title="Ganti & Crop Gambar Sampul Playlist" class="absolute bottom-2.5 left-2.5 z-10 w-9 h-9 rounded-[10px] bg-[#141415]/90 hover:bg-[#00b24b] text-[#00b24b] hover:text-white border border-[#2d2f33] flex items-center justify-center transition-colors">
+                    <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                        <circle cx="12" cy="13" r="3"/>
+                    </svg>
+                </button>
+                ${p.user_name ? `<span class="absolute top-2.5 right-2.5 bg-[#0075ff] px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-white truncate max-w-[75%]">Oleh: ${escapeHtml(p.user_name)}</span>` : ''}
+            </div>
+            <!-- Bottom Metadata Interior -->
+            <div class="p-3.5 flex-1 flex flex-col justify-between">
+                <div>
+                    <h3 class="font-semibold text-[#f0f2f5] text-[16px] leading-[1.3] truncate group-hover:text-[#00b24b] transition-colors">${escapeHtml(p.name)}</h3>
+                    <p class="text-[12px] font-semibold text-[#9aa1b1] mt-1 line-clamp-2">${escapeHtml(p.description || 'Tidak ada deskripsi.')}</p>
+                </div>
+                <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-[#2d2f33]">
+                    <span class="text-[12px] text-[#00b24b] font-semibold">${p.musics_count || 0} Lagu</span>
+                    <span class="text-[12px] text-[#0075ff] font-semibold truncate max-w-[130px]">Buka Playlist →</span>
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+
+function renderPlaylistsDropdownOptions(playlists) {
+    const select = document.getElementById('modalPlaylistSelect');
+    if (!select) return;
+    const list = Array.isArray(playlists) ? playlists : [];
+    select.innerHTML = '<option value="">Pilih Playlist...</option>' +
+        list.map(p => `<option value="${p.id}">${escapeHtml(p.name)}${p.user_name ? ' (' + escapeHtml(p.user_name) + ')' : ''}</option>`).join('');
+}
+
 function loadPlaylists() {
     fetch('/api/playlists')
         .then(res => res.json())
         .then(playlists => {
-            const grid = document.getElementById('playlistsGrid');
-            if (!grid) return;
-
-            if (playlists.length === 0) {
-                grid.innerHTML = '<div class="col-span-full py-12 text-center text-slate-400">Belum ada playlist. Klik tombol di atas untuk membuat.</div>';
-                return;
-            }
-
-            grid.innerHTML = playlists.map(p => `
-                <div onclick="viewPlaylistDetail(${p.id})" class="game-tile bg-[#2e3035] rounded-[16px] border border-[#2d2f33] overflow-hidden transition-colors cursor-pointer group flex flex-col justify-between">
-                    <!-- Top: Full-Bleed Playlist Cover inside 16px rounded corners -->
-                    <div class="relative w-full aspect-square bg-[#222428] overflow-hidden flex items-center justify-center text-4xl">
-                        ${p.image ? `<img src="/${p.image}?v=${Date.now()}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">` : '<svg class="w-10 h-10 text-[#53575f]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/></svg>'}
-                        <button type="button" onclick="event.stopPropagation(); triggerPlaylistImageUpload(${p.id})" title="Ganti & Crop Gambar Sampul Playlist" class="absolute bottom-2.5 left-2.5 z-10 w-9 h-9 rounded-[10px] bg-[#141415]/90 hover:bg-[#00b24b] text-[#00b24b] hover:text-white border border-[#2d2f33] flex items-center justify-center transition-colors">
-                            <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
-                                <circle cx="12" cy="13" r="3"/>
-                            </svg>
-                        </button>
-                        ${p.user_name ? `<span class="absolute top-2.5 right-2.5 bg-[#0075ff] px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-white truncate max-w-[75%]">Oleh: ${escapeHtml(p.user_name)}</span>` : ''}
-                    </div>
-                    <!-- Bottom Metadata Interior -->
-                    <div class="p-3.5 flex-1 flex flex-col justify-between">
-                        <div>
-                            <h3 class="font-semibold text-[#f0f2f5] text-[16px] leading-[1.3] truncate group-hover:text-[#00b24b] transition-colors">${escapeHtml(p.name)}</h3>
-                            <p class="text-[12px] font-semibold text-[#9aa1b1] mt-1 line-clamp-2">${escapeHtml(p.description || 'Tidak ada deskripsi.')}</p>
-                        </div>
-                        <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-[#2d2f33]">
-                            <span class="text-[12px] text-[#00b24b] font-semibold">${p.musics_count || 0} Lagu</span>
-                            <span class="text-[12px] text-[#0075ff] font-semibold truncate max-w-[130px]">Buka Playlist →</span>
-                        </div>
-                    </div>
-                </div>
-            `).join('');
+            window.playlistsCache = Array.isArray(playlists) ? playlists : [];
+            renderPlaylistsGrid(window.playlistsCache);
+            renderPlaylistsDropdownOptions(window.playlistsCache);
         });
 }
 
-function loadPlaylistsDropdown() {
+function loadPlaylistsDropdown(forceRefresh = false) {
+    if (!forceRefresh && Array.isArray(window.playlistsCache)) {
+        renderPlaylistsDropdownOptions(window.playlistsCache);
+        return;
+    }
     fetch('/api/playlists')
         .then(res => res.json())
         .then(playlists => {
-            const select = document.getElementById('modalPlaylistSelect');
-            if (!select) return;
-            select.innerHTML = '<option value="">Pilih Playlist...</option>' + 
-                playlists.map(p => `<option value="${p.id}">${escapeHtml(p.name)}${p.user_name ? ' (' + escapeHtml(p.user_name) + ')' : ''}</option>`).join('');
+            window.playlistsCache = Array.isArray(playlists) ? playlists : [];
+            renderPlaylistsDropdownOptions(window.playlistsCache);
         });
 }
 
@@ -3204,7 +4009,6 @@ function handleCreatePlaylistSubmit(e) {
         showToast(data.message);
         closeCreatePlaylistModal();
         loadPlaylists();
-        loadPlaylistsDropdown();
         document.getElementById('newPlaylistName').value = '';
         document.getElementById('newPlaylistDesc').value = '';
     });
@@ -3231,7 +4035,7 @@ function renderPlaylistViewSongs(playlistId, musics) {
             <div id="playlist-song-${song.id}" data-playlist-song-id="${song.id}" class="flex items-center justify-between gap-3 p-3 rounded-[12px] bg-[#141415] hover:bg-[#383b42] transition-colors border border-[#2d2f33]">
                 <div class="flex items-center space-x-3 min-w-0 truncate">
                     <span class="playlist-song-idx text-xs font-bold text-[#9aa1b1] w-5 flex-shrink-0">${idx + 1}</span>
-                    <img src="${imgUrl}" alt="${escapeHtml(song.title)}" class="w-10 h-10 rounded-[6px] object-cover border border-[#2d2f33] flex-shrink-0">
+                    <img src="${imgUrl}" alt="${escapeHtml(song.title)}" loading="lazy" decoding="async" class="w-10 h-10 rounded-[6px] object-cover border border-[#2d2f33] flex-shrink-0">
                     <div class="min-w-0 truncate">
                         <h4 class="font-semibold text-[#f0f2f5] text-sm truncate hover:text-[#00b24b] cursor-pointer" onclick="openMusicModal(${song.id})">${escapeHtml(song.title)}</h4>
                         <p class="text-xs text-[#9aa1b1] truncate">${escapeHtml(song.artist)}</p>
@@ -3289,6 +4093,29 @@ function loadPlaylistSongCatalog(keyword = '') {
     if (!container) return;
 
     const kw = (keyword || '').trim();
+    const cachedList = window.songDataCache ? Object.values(window.songDataCache) : [];
+
+    // Jika katalog sudah tersedia di memori lokal, filter & urutkan seketika (0ms tanpa request jaringan)
+    if (cachedList.length >= 50) {
+        const lowerKw = kw.toLowerCase();
+        const filtered = (lowerKw === ''
+            ? cachedList.slice()
+            : cachedList.filter(s =>
+                (s.title && s.title.toLowerCase().includes(lowerKw)) ||
+                (s.artist && s.artist.toLowerCase().includes(lowerKw)) ||
+                (s.album && s.album.toLowerCase().includes(lowerKw))
+            )
+        ).sort((a, b) => {
+            const rDiff = (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0);
+            if (rDiff !== 0) return rDiff;
+            return String(a.title || '').localeCompare(String(b.title || ''));
+        }).slice(0, 18);
+
+        lastPlaylistSearchResults = filtered;
+        renderPlaylistAddSongResults(filtered);
+        return;
+    }
+
     const params = new URLSearchParams({ sort: 'rating', per_page: '18' });
     if (kw !== '') params.set('keyword', kw);
 
@@ -3326,7 +4153,7 @@ function renderPlaylistAddSongResults(songs) {
         return `
             <div class="flex items-center justify-between gap-3 p-3 rounded-[12px] bg-[#141415] hover:bg-[#383b42] transition-colors border border-[#2d2f33]">
                 <div class="flex items-center space-x-3 min-w-0 truncate">
-                    <img src="${imgUrl}" alt="${escapeHtml(song.title)}" class="w-11 h-11 rounded-[8px] object-cover border border-[#2d2f33] flex-shrink-0">
+                    <img src="${imgUrl}" alt="${escapeHtml(song.title)}" loading="lazy" decoding="async" class="w-11 h-11 rounded-[8px] object-cover border border-[#2d2f33] flex-shrink-0">
                     <div class="min-w-0 truncate">
                         <h4 class="font-semibold text-[#f0f2f5] text-sm truncate hover:text-[#00b24b] cursor-pointer" onclick="openMusicModal(${song.id})">${escapeHtml(song.title)}</h4>
                         <p class="text-xs text-[#9aa1b1] truncate">${escapeHtml(song.artist)} • ${escapeHtml(song.genre || '')}${song.duration ? ' • ' + escapeHtml(song.duration) : ''}</p>
@@ -3403,7 +4230,7 @@ function viewPlaylistDetail(playlistId) {
             }
 
             const imgContainer = document.getElementById('playlistViewImage');
-            imgContainer.innerHTML = p.image ? `<img src="/${p.image}?v=${Date.now()}" class="w-full h-full object-cover">` : '<svg class="w-16 h-16 text-slate-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>';
+            imgContainer.innerHTML = p.image ? `<img src="${getPlaylistImageSrc(p)}" decoding="async" class="w-full h-full object-cover">` : '<svg class="w-16 h-16 text-slate-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>';
 
             document.getElementById('deletePlaylistBtn').onclick = () => deletePlaylist(p.id);
 
@@ -3669,12 +4496,14 @@ function saveCroppedPlaylistImage() {
             btn.textContent = originalText;
         }
         if (data.success) {
+            window.playlistCoverBust = window.playlistCoverBust || {};
+            window.playlistCoverBust[playlistId] = Date.now();
             closeCropPlaylistModal();
             showToast(data.message || 'Gambar sampul playlist berhasil diperbarui!', 'success');
             if (activePlaylistId && String(activePlaylistId) === String(playlistId)) {
                 const imgContainer = document.getElementById('playlistViewImage');
                 if (imgContainer && data.image) {
-                    imgContainer.innerHTML = `<img src="/${data.image}?v=${Date.now()}" class="w-full h-full object-cover">`;
+                    imgContainer.innerHTML = `<img src="/${data.image}?v=${window.playlistCoverBust[playlistId]}" decoding="async" class="w-full h-full object-cover">`;
                 }
             }
             loadPlaylists();
@@ -3694,6 +4523,7 @@ function saveCroppedPlaylistImage() {
 
 /* ==================== 8. REVIEWS CRUD ==================== */
 function loadReviews() {
+    hasLoadedReviewsSection = true;
     fetch('/api/reviews')
         .then(res => res.json())
         .then(reviews => {
@@ -3875,7 +4705,7 @@ function handleUpdateReviewSubmit(e) {
     .then(data => {
         showToast(data.message || 'Ulasan berhasil diperbarui di database!');
         closeEditReviewModal();
-        loadReviews();
+        if (hasLoadedReviewsSection) loadReviews();
         if (currentDetailSong) {
             refreshModalSongReviews(currentDetailSong.id);
             if (data.new_rating) {
@@ -3883,7 +4713,7 @@ function handleUpdateReviewSubmit(e) {
                 if (modalRating) modalRating.textContent = `★ ${data.new_rating}`;
             }
         }
-        if (typeof fetchMusics === 'function') fetchMusics();
+        if (hasLoadedDiscoverCatalog && typeof fetchMusics === 'function') fetchMusics(currentCatalogPage);
         refreshHomepageRecentReviews();
     })
     .catch(err => {
@@ -3924,14 +4754,14 @@ function deleteReview(id) {
                             </div>
                         `;
                     });
-                } else {
+                } else if (hasLoadedReviewsSection) {
                     loadReviews();
                 }
 
                 if (currentDetailSong) {
                     refreshModalSongReviews(currentDetailSong.id);
                 }
-                if (typeof fetchMusics === 'function') fetchMusics();
+                if (hasLoadedDiscoverCatalog && typeof fetchMusics === 'function') fetchMusics(currentCatalogPage);
                 refreshHomepageRecentReviews();
             })
             .catch(err => {
@@ -4266,13 +5096,14 @@ function mountYouTubeModalPlayer(videoId, startSeconds = 0) {
     if (window.YT && window.YT.Player) {
         createPlayer();
     } else {
+        ensureYouTubeIframeAPI(createPlayer);
         let attempts = 0;
         const waitYt = setInterval(() => {
             attempts++;
             if (window.YT && window.YT.Player) {
                 clearInterval(waitYt);
-                createPlayer();
-            } else if (attempts >= 20) {
+                if (!videoModalYTPlayer) createPlayer();
+            } else if (attempts >= 25) {
                 clearInterval(waitYt);
             }
         }, 200);
@@ -4297,7 +5128,7 @@ function openVideoModal(id, title, artist, videoId, cover) {
     const validVideoId = (videoId && videoId.trim() !== '') ? videoId.trim() : 'fJ9rUzIMcZQ';
     const finalCover = normalizeImageUrl(cover || '/image/queen1.jpg');
     const cached = (id && window.songDataCache) ? window.songDataCache[id] : null;
-    const resolvedStreamUrl = id ? `/api/musics/${id}/stream` : (cached?.audio_url || '');
+    const resolvedStreamUrl = id ? getPreferredAudioUrl(id, cached?.audio_url) : (cached?.audio_url || '');
 
     // Simpan detik lagu jika lagu yang sama sedang diputar sebelum berpindah ke Video MV
     const isSameCurrentSong = Boolean(id && currentSong && Number(currentSong.id) === Number(id));
@@ -4479,7 +5310,7 @@ function activateAudiovisualizerMode(isAutoFallback = false) {
     // 4. Lanjutkan pemutaran audio lokal tepat dari detik terakhir (tanpa restart dari awal)
     if (activeVideoSong && activeVideoSong.id) {
         const songId = activeVideoSong.id;
-        const audioUrl = `/api/musics/${songId}/stream`;
+        const audioUrl = getPreferredAudioUrl(songId);
         ensureSongContinuingSmoothly(songId, activeVideoSong.title, activeVideoSong.artist, activeVideoSong.cover, audioUrl, activeVideoSong.videoId, resumeSec);
     }
 }
@@ -4568,7 +5399,7 @@ function closeVideoModal(keepAudioPlaying = false) {
     if (!keepAudioPlaying) {
         activeVideoSong = null;
         if (!wasVisualizer && songToContinue && songToContinue.id) {
-            const audioUrl = `/api/musics/${songToContinue.id}/stream`;
+            const audioUrl = getPreferredAudioUrl(songToContinue.id, songToContinue.audioUrl);
             ensureSongContinuingSmoothly(
                 songToContinue.id,
                 songToContinue.title,
@@ -4601,7 +5432,7 @@ function switchFromVideoTo3D() {
     if (!activeVideoSong) return;
     const { title, artist, cover, id, videoId } = activeVideoSong;
     const resumeSec = getActiveVideoModalTime();
-    const audioUrl = id ? `/api/musics/${id}/stream` : '';
+    const audioUrl = id ? getPreferredAudioUrl(id) : '';
     closeVideoModal(true);
     activeVideoSong = null;
     ensureSongContinuingSmoothly(id, title, artist, cover, audioUrl, videoId, resumeSec);
@@ -4612,7 +5443,7 @@ function switchFromVideoToLyrics() {
     if (!activeVideoSong) return;
     const { title, artist, cover, id, videoId } = activeVideoSong;
     const resumeSec = getActiveVideoModalTime();
-    const audioUrl = id ? `/api/musics/${id}/stream` : '';
+    const audioUrl = id ? getPreferredAudioUrl(id) : '';
     closeVideoModal(true);
     activeVideoSong = null;
     ensureSongContinuingSmoothly(id, title, artist, cover, audioUrl, videoId, resumeSec);
@@ -4708,7 +5539,7 @@ function renderVideosSection(page = 1) {
                 <div>
                     <!-- Full-bleed Video Thumbnail 16:9 -->
                     <div class="relative overflow-hidden aspect-video bg-black cursor-pointer" onclick="openVideoModal(${song.id}, '${escapeQuote(song.title)}', '${escapeQuote(song.artist)}', '${videoId}', '${coverImg}')">
-                        <img src="${thumbUrl}" alt="${escapeHtml(song.title)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onerror="this.onerror=null; this.src='${coverImg}'">
+                        <img src="${thumbUrl}" alt="${escapeHtml(song.title)}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onerror="this.onerror=null; this.src='${coverImg}'">
                         
                         <!-- Red Play Button Overlay -->
                         <div class="absolute inset-0 bg-black/45 group-hover:bg-black/65 transition-colors flex items-center justify-center">
@@ -5014,7 +5845,6 @@ function handleLoginSubmit(e) {
         closeAuthModal();
         showToast(data.message || `Selamat datang, ${data.user.name}!`, 'success');
         loadPlaylists();
-        loadPlaylistsDropdown();
 
         if (window.pendingOpenCreatePlaylistAfterAuth) {
             window.pendingOpenCreatePlaylistAfterAuth = false;
@@ -5079,7 +5909,6 @@ function handleRegisterSubmit(e) {
         closeAuthModal();
         showToast(data.message || `Akun berhasil dibuat! Selamat datang, ${data.user.name}!`, 'success');
         loadPlaylists();
-        loadPlaylistsDropdown();
 
         document.getElementById('registerUsername').value = '';
         document.getElementById('registerEmail').value = '';
@@ -5118,7 +5947,6 @@ function handleLogout() {
         renderNavAuthState();
         showToast(data.message || 'Anda telah keluar dari akun.', 'info');
         loadPlaylists();
-        loadPlaylistsDropdown();
     })
     .catch(() => {
         window.currentUser = null;

@@ -7,6 +7,7 @@ use App\Models\Music;
 use App\Models\Playlist;
 use App\Models\Review;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class MusicController extends Controller
 {
@@ -27,28 +28,44 @@ class MusicController extends Controller
             return redirect()->away($target);
         }
 
+        // Seluruh koleksi musik dengan kolom esensial untuk instant client-side cache (0ms render modal)
+        $allMusics = Music::select(
+            'id', 'title', 'artist', 'album', 'year', 'genre',
+            'duration', 'rating', 'description', 'image', 'audio_url', 'video_id'
+        )->get();
+
+        // Auto-seed otomatis 200 lagu dari database/seeders/data.json jika database baru dibuat & lupa menjalankan db:seed
+        if ($allMusics->isEmpty()) {
+            \Illuminate\Support\Facades\Artisan::call('db:seed', ['--force' => true]);
+            $allMusics = Music::select(
+                'id', 'title', 'artist', 'album', 'year', 'genre',
+                'duration', 'rating', 'description', 'image', 'audio_url', 'video_id'
+            )->get();
+        }
+
         // 10 Lagu rekomendasi teratas (rating tertinggi) untuk Horizontal Slider (tampil 6 awal + slide)
         $recommended = Music::orderByDesc('rating')->take(10)->get();
 
         // 10 Lagu trending
         $trending = Music::inRandomOrder()->take(10)->get();
 
-        // Ulasan terbaru
-        $recentReviews = Review::latest()->take(5)->get();
-
         // Daftar Genre unik
         $genres = Music::select('genre')->distinct()->pluck('genre');
 
-        // Daftar Artis
-        $artists = Artist::orderBy('name')->get();
+        // Playlist awal sesuai sesi pengguna (agar tab Playlist & dropdown modal langsung siap 0ms tanpa request tambahan)
+        $playlistQuery = Playlist::withCount('musics');
+        if (Auth::check()) {
+            $userId = Auth::id();
+            $playlistQuery->where(function ($q) use ($userId) {
+                $q->where('user_id', $userId)
+                  ->orWhereNull('user_id');
+            })->orderByRaw('CASE WHEN user_id = ? THEN 0 ELSE 1 END', [$userId]);
+        } else {
+            $playlistQuery->whereNull('user_id');
+        }
+        $playlists = $playlistQuery->latest()->get();
 
-        // Playlist awal
-        $playlists = Playlist::withCount('musics')->get();
-
-        // Seluruh koleksi musik untuk instant client-side cache (0ms render modal)
-        $allMusics = Music::all();
-
-        return view('music.index', compact('recommended', 'trending', 'recentReviews', 'genres', 'artists', 'playlists', 'allMusics'));
+        return view('music.index', compact('recommended', 'trending', 'genres', 'playlists', 'allMusics'));
     }
 
     /**

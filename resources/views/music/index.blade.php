@@ -36,7 +36,7 @@
                         <div class="game-tile flex-shrink-0 w-[calc((100%-1rem)/2)] sm:w-[calc((100%-2rem)/3)] md:w-[calc((100%-3rem)/4)] lg:w-[calc((100%-5rem)/6)] bg-[#2e3035] rounded-[16px] border border-[#2d2f33] overflow-hidden transition-colors duration-200 group flex flex-col justify-between">
                             <!-- Top: Full-Bleed Artwork (No internal padding around image per design.md) -->
                             <div class="relative w-full aspect-square bg-[#222428] overflow-hidden cursor-pointer" onclick="openMusicModal({{ $song->id }})">
-                                <img src="{{ asset($song->image ?? 'image/queen1.jpg') }}" alt="{{ $song->title }}" draggable="false" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                                <img src="{{ asset($song->image ?? 'image/queen1.jpg') }}" alt="{{ $song->title }}" draggable="false" @if($loop->index >= 6) loading="lazy" @endif decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                                 <!-- Overlay Play, 3D, Live Lyrics & Video MV Buttons -->
                                 <div class="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 px-1">
                                     <button onclick="event.stopPropagation(); playSong({{ $song->id }}, '{{ addslashes($song->title) }}', '{{ addslashes($song->artist) }}', '{{ asset($song->image ?? 'image/queen1.jpg') }}', '{{ $song->audio_url }}', '{{ $song->video_id }}')" class="w-9 h-9 p-0 leading-none bg-[#00b24b] hover:bg-[#00c853] text-white rounded-full flex items-center justify-center font-bold transition-transform hover:scale-110 flex-shrink-0" title="Putar Musik">
@@ -123,7 +123,7 @@
 
                             <!-- Album Cover with Play Overlay -->
                             <div class="relative w-14 h-14 rounded-[10px] overflow-hidden bg-[#222428] flex-shrink-0 cursor-pointer border border-[#2d2f33]" onclick="openMusicModal({{ $song->id }})">
-                                <img src="{{ asset($song->image ?? 'image/queen1.jpg') }}" alt="{{ $song->title }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <img src="{{ asset($song->image ?? 'image/queen1.jpg') }}" alt="{{ $song->title }}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
                                 <button onclick="event.stopPropagation(); playSong({{ $song->id }}, '{{ addslashes($song->title) }}', '{{ addslashes($song->artist) }}', '{{ asset($song->image ?? 'image/queen1.jpg') }}', '{{ $song->audio_url }}', '{{ $song->video_id }}')" class="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[#00b24b]" title="Putar Lagu">
                                     <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24"><path d="M7.5 5.5v13l10-6.5z"/></svg>
                                 </button>
@@ -226,7 +226,7 @@
                         <li>
                             <span class="text-[#9aa1b1] hover:text-[#f0f2f5] transition-colors inline-flex items-center gap-2 cursor-default select-none">
                                 <span class="w-1.5 h-1.5 rounded-full bg-[#00b24b]"></span>
-                                <span>3D Vinyl Turntable (Three.js)</span>
+                                <span>3D Vinyl &amp; 3D Audio Visualizer (Three.js)</span>
                             </span>
                         </li>
                         <li>
@@ -493,7 +493,7 @@
                     </li>
                     <li class="flex items-start gap-2.5">
                         <svg class="w-4 h-4 text-[#00b24b] mt-0.5 flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-                        <span>Menerapkan arsitektur Model-View-Controller (MVC) menggunakan Laravel 11 dan database relasional.</span>
+                        <span>Menerapkan arsitektur Model-View-Controller (MVC) menggunakan Laravel 13 dan database relasional.</span>
                     </li>
                 </ul>
             </div>
@@ -572,7 +572,7 @@
                 <!-- Kolom Kiri: Cover Art, Tombol Aksi & Simpan Playlist -->
                 <div class="modal-card-col-left">
                     <div class="relative group mb-5">
-                        <img id="modalCoverImg" src="" class="w-full aspect-square rounded-[16px] object-cover border border-[#2d2f33] relative z-10">
+                        <img id="modalCoverImg" src="" decoding="async" class="w-full aspect-square rounded-[16px] object-cover border border-[#2d2f33] relative z-10">
                     </div>
                     
                     <!-- Quick Action Buttons: Audio, 3D Vinyl, Lyrics, Video MV (design.md button-primary & button-tertiary) -->
@@ -584,6 +584,10 @@
                         <button id="modalOpen3dBtn" class="w-full bg-[#141415] hover:bg-[#383b42] text-[#f0f2f5] font-semibold py-2.5 px-3 rounded-[12px] text-[14px] leading-[1.4] transition-colors flex items-center justify-center gap-2.5 border border-[#2d2f33]">
                             <svg class="w-4 h-4 text-[#00b24b] flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M16 3.937A9 9 0 1 0 21 12"/><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0m8-8a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/><path d="m20 4l-3.5 10l-2.5 2"/></g></svg>
                             <span>Putar di Piringan 3D Vinyl</span>
+                        </button>
+                        <button id="modalOpen3dVisBtn" class="w-full bg-[#141415] hover:bg-[#383b42] text-[#f0f2f5] font-semibold py-2.5 px-3 rounded-[12px] text-[14px] leading-[1.4] transition-colors flex items-center justify-center gap-2.5 border border-[#2d2f33]">
+                            <svg class="w-4 h-4 text-[#0075ff] flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg>
+                            <span>Putar di 3D Audio Visualizer (FFT)</span>
                         </button>
                         <button id="modalOpenLyricsBtn" class="w-full bg-[#141415] hover:bg-[#383b42] text-[#f0f2f5] font-semibold py-2.5 px-3 rounded-[12px] text-[14px] leading-[1.4] transition-colors flex items-center justify-center gap-2.5 border border-[#2d2f33]">
                             <svg class="w-4 h-4 text-[#0075ff] flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="currentColor" d="M470.8 365.6c-.9-53.7-1.6-107.4-2.4-161.1c-.9-63.6-1.7-127.3-2.6-190.9c-.1-9.9-6.6-15.2-15.9-13.1c-25.8 5.9-51.7 11.7-77.5 17.5C306.7 32.7 241 47.5 175.3 62.2c-9.1 2-12.2 6.1-12.1 15.5c.2 7.5.3 14.9.4 22.4c1.3 90.7 2.5 181.4 3.7 272.1v9.8c-2.5-1.9-4.4-3.5-6.4-5c-17-12.6-36.1-17.4-56.9-14c-51.5 8.5-78.6 64.8-53.4 110.5c15.3 27.7 48.4 43.4 78.8 37.3c38-7.6 62.5-38.6 61.7-77.8c-.4-20.2-.8-40.4-1.1-60.7l-3-224.1c-.1-4.6 0-9.2 0-14c85.6-19.2 171.1-38.4 256.8-57.6c1.1 81.6 2.2 162.6 3.3 244.4c-1.7-1.3-2.6-2.1-3.6-2.9c-17.3-13.9-37.1-19.3-58.9-16c-54.2 8.2-83.1 71.4-49.5 117.3c17.9 24.4 42.6 35.1 72.6 30.4c30.3-4.8 50.1-23 59.9-52c3.6-10.6 3.4-21.4 3.2-32.2M115.6 489.4c-28.6.1-51.7-23.7-51.6-52.8s23.6-52.6 53-52.2c27.9.4 51.4 22.4 51.2 53.2c-.2 29.6-23.7 51.8-52.6 51.8m327.7-438c0 .9-2.1 2.3-3.4 2.6c-12.5 3-25 5.8-37.5 8.6c-20 4.5-40.1 8.9-60.1 13.4c-41.4 9.3-82.8 18.5-124.3 27.8c-9.6 2.2-19.3 4.3-28.9 6.5c-.6.1-1.2.1-3 .3c0-8.8-.1-17.4.2-25.9c0-.9 2.2-2.2 3.5-2.5c14.7-3.4 29.5-6.7 44.3-10c19.8-4.4 39.5-8.8 59.3-13.3l113.7-25.5c10.6-2.4 21.2-4.9 31.9-7.3c1.1-.2 2.2-.2 4.4-.4c.1 8.9.2 17.3-.1 25.7m-47.4 377c-28.1 0-52-24.1-52-52.4c0-28.6 23.8-52.7 52.1-52.7c28.9 0 52.3 23.7 52.3 53.1c-.2 28.3-24 52-52.4 52"/><path fill="currentColor" d="M64 436.6c.1-29.1 23.6-52.6 53-52.2c27.9.4 51.4 22.4 51.2 53.2c-.2 29.6-23.7 51.8-52.6 51.8c-28.6.1-51.7-23.7-51.6-52.8m384.2-60.2c0-29.4-23.3-53.1-52.3-53.1c-28.3 0-52.1 24.1-52.1 52.7c0 28.2 24 52.4 52 52.4c28.5 0 52.3-23.7 52.4-52m-259-266c9.6-2.2 19.3-4.3 28.9-6.5c41.4-9.3 82.8-18.6 124.3-27.8c20-4.5 40.1-8.9 60.1-13.4c12.5-2.8 25-5.6 37.5-8.6c1.3-.3 3.4-1.7 3.4-2.6c.3-8.4.2-16.9.2-25.8c-2.2.2-3.3.1-4.4.4c-10.6 2.4-21.2 4.9-31.9 7.3L293.6 58.9c-19.8 4.4-39.5 8.8-59.3 13.3c-14.8 3.3-29.5 6.6-44.3 10c-1.4.3-3.5 1.6-3.5 2.5c-.3 8.6-.2 17.1-.2 25.9c1.7-.1 2.3-.1 2.9-.2" opacity=".7"/></svg>
@@ -844,18 +848,8 @@
     </div>
 
     <script>
-        window.songDataCache = window.songDataCache || {};
-        @if(isset($allMusics))
-            @foreach($allMusics as $song)
-                window.songDataCache[{{ $song->id }}] = {!! json_encode($song) !!};
-            @endforeach
-        @else
-            @foreach($recommended as $song)
-                window.songDataCache[{{ $song->id }}] = {!! json_encode($song) !!};
-            @endforeach
-            @foreach($trending as $song)
-                window.songDataCache[{{ $song->id }}] = {!! json_encode($song) !!};
-            @endforeach
-        @endif
+        window.songDataCache = @json(isset($allMusics) ? $allMusics->keyBy('id') : $recommended->concat($trending)->keyBy('id'));
+        window.initialPlaylists = @json($playlists ?? []);
+        window.initialQueue = @json($recommended->values());
     </script>
 @endsection

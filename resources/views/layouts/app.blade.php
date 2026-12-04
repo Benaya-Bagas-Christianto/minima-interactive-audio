@@ -71,12 +71,8 @@
         }
     </script>
 
-    <!-- Three.js untuk Objek 3D Vinyl Player -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-
-    <!-- Cropper.js untuk foto playlist -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <!-- Cropper.js CSS lokal untuk foto playlist (tanpa blokir CDN eksternal) -->
+    <link rel="stylesheet" href="{{ asset('vendor/cropper.min.css') }}">
 
     <!-- Custom CSS -->
     <link rel="stylesheet" href="{{ asset('style.css') }}?v={{ filemtime(public_path('style.css')) }}">
@@ -182,7 +178,7 @@
             <!-- Left: Song Info & Cover -->
             <div class="flex items-center space-x-3 min-w-0 w-full md:w-auto xl:max-w-full xl:justify-self-start">
                 <div class="relative group flex-shrink-0">
-                    <img id="playerCover" src="{{ asset('image/queen1.jpg') }}" class="w-12 h-12 sm:w-14 sm:h-14 rounded-[10px] object-cover border border-[#2d2f33]">
+                    <img id="playerCover" src="{{ asset('image/queen1.jpg') }}" decoding="async" class="w-12 h-12 sm:w-14 sm:h-14 rounded-[10px] object-cover border border-[#2d2f33]">
                     <button onclick="openVinylModal()" title="Buka 3D Vinyl Player" class="absolute inset-0 bg-black/65 rounded-[10px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-[#00b24b]">
                         <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M16 3.937A9 9 0 1 0 21 12"/><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0m8-8a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/><path d="m20 4l-3.5 10l-2.5 2"/></g></svg>
                     </button>
@@ -272,12 +268,12 @@
     <div id="vinylModal" class="modal">
         <div class="ex-modal-card bg-[#2e3035] border border-[#2d2f33] rounded-[16px] max-w-2xl w-full mx-4 p-6 relative overflow-hidden">
             <!-- Modal Header -->
-            <div class="flex justify-between items-center gap-3 mb-4 border-b border-[#2d2f33] pb-3">
+            <div class="flex justify-between items-center gap-3 mb-3.5 border-b border-[#2d2f33] pb-3">
                 <div class="flex items-center space-x-2.5 min-w-0">
-                    <span class="w-2.5 h-2.5 rounded-full bg-[#00b24b] flex-shrink-0"></span>
+                    <span id="vinylModalDot" class="w-2.5 h-2.5 rounded-full bg-[#00b24b] flex-shrink-0"></span>
                     <h3 class="text-[20px] font-extrabold text-[#f0f2f5] flex items-center gap-2 flex-wrap">
-                        <span>Objek 3D Piringan Hitam</span>
-                        <span class="bg-[#0075ff] text-white text-[11px] font-semibold px-2.5 py-1 rounded-full leading-none whitespace-nowrap">Turntable Interaktif</span>
+                        <span id="vinylModalHeading">Objek 3D Piringan Hitam</span>
+                        <span id="vinylModalModePill" class="bg-[#0075ff] text-white text-[11px] font-semibold px-2.5 py-1 rounded-full leading-none whitespace-nowrap">Turntable Interaktif</span>
                     </h3>
                 </div>
                 <div class="flex items-center gap-2.5 flex-shrink-0">
@@ -286,13 +282,64 @@
                 </div>
             </div>
 
+            <!-- 3D Mode Switcher Toolbar: Piringan Vinyl 3D vs 3D Audio Visualizer (Real-Time FFT) -->
+            <div class="mb-3.5 bg-[#141415] p-1.5 rounded-[12px] border border-[#2d2f33] flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 flex-1 sm:flex-initial">
+                    <button type="button" id="btn3dModeVinyl" onclick="switch3DSceneMode('vinyl')" class="flex-1 sm:flex-initial h-8 px-3 rounded-[8px] bg-[#00b24b] text-white text-[12px] font-semibold transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                        <svg class="w-3.5 h-3.5 flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M16 3.937A9 9 0 1 0 21 12"/><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0m8-8a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/><path d="m20 4l-3.5 10l-2.5 2"/></g></svg>
+                        <span>Piringan Vinyl 3D</span>
+                    </button>
+                    <button type="button" id="btn3dModeVisualizer" onclick="switch3DSceneMode('visualizer')" class="flex-1 sm:flex-initial h-8 px-3 rounded-[8px] bg-[#2e3035] hover:bg-[#383b42] text-[#9aa1b1] hover:text-[#f0f2f5] border border-[#2d2f33] text-[12px] font-semibold transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                        <svg class="w-3.5 h-3.5 flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg>
+                        <span>3D Audio Visualizer</span>
+                        <span class="px-1.5 py-0.5 rounded-[4px] bg-[#141415]/80 text-[#00b24b] text-[10px] font-extrabold leading-none">FFT</span>
+                    </button>
+                </div>
+
+                <!-- Sub-Preset Style Switcher (Tampil saat mode 3D Audio Visualizer aktif) -->
+                <div id="vis3dStyleSwitcher" class="hidden items-center gap-1 bg-[#2e3035] p-1 rounded-[8px] border border-[#2d2f33]">
+                    <button type="button" id="btnVisStyleFabric" onclick="switch3DVisualizerStyle('fabric')" class="px-2.5 py-1 rounded-[6px] bg-[#0075ff] text-white text-[11px] font-semibold transition-colors whitespace-nowrap" title="Jaring Gelombang 3D AudioFabric (rolyatmax/audiofabric)">
+                        AudioFabric Wave
+                    </button>
+                    <button type="button" id="btnVisStyleWayou" onclick="switch3DVisualizerStyle('wayou')" class="px-2.5 py-1 rounded-[6px] text-[#9aa1b1] hover:text-[#f0f2f5] text-[11px] font-semibold transition-colors whitespace-nowrap" title="Pilar 3D Spektrum + Peak-Hold Caps (wayou/3D_Audio_Spectrum_VIsualizer)">
+                        Spectrum + Caps
+                    </button>
+                    <button type="button" id="btnVisStyleSphere" onclick="switch3DVisualizerStyle('sphere')" class="px-2.5 py-1 rounded-[6px] text-[#9aa1b1] hover:text-[#f0f2f5] text-[11px] font-semibold transition-colors whitespace-nowrap" title="Bola Energi 3D Morphing Vertex Displacement">
+                        Morph Sphere
+                    </button>
+                </div>
+            </div>
+
             <!-- 3D Canvas Container -->
             <div id="vinyl3dContainer" class="vinyl-canvas-container flex items-center justify-center relative cursor-grab active:cursor-grabbing select-none">
                 <!-- Hint badge overlay -->
-                <div class="absolute top-3 left-3 z-10 bg-[#141415]/90 px-3 py-1.5 rounded-[8px] border border-[#2d2f33] text-[12px] font-semibold text-[#9aa1b1] flex items-center gap-1.5 pointer-events-none">
+                <div class="absolute top-3 left-3 z-10 bg-[#141415]/90 px-2.5 py-1.5 rounded-[8px] border border-[#2d2f33] text-[11px] font-semibold text-[#9aa1b1] flex items-center gap-1.5 pointer-events-none">
                     <svg class="w-3.5 h-3.5 text-[#0075ff] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    <span><strong class="text-[#f0f2f5]">Klik piringan</strong> untuk Play/Pause • <strong class="text-[#f0f2f5]">Geser</strong> untuk rotasi 3D</span>
+                    <span id="vinyl3dHintText"><strong class="text-[#f0f2f5]">Klik</strong> Play/Pause • <strong class="text-[#f0f2f5]">Geser</strong> Rotasi 3D</span>
                 </div>
+
+                <!-- Live Real-Time FFT Frequency Telemetry Overlay (Tampil pada mode 3D Audio Visualizer) -->
+                <div id="vis3dLiveMeters" class="hidden absolute top-3 right-3 z-10 bg-[#141415]/90 px-3 py-1.5 rounded-[8px] border border-[#2d2f33] text-[10px] font-mono font-semibold text-[#9aa1b1] items-center gap-2.5 pointer-events-none">
+                    <div class="flex items-center gap-1">
+                        <span class="text-[#00b24b] font-bold">BASS</span>
+                        <div class="w-8 h-1.5 bg-[#2e3035] rounded-full overflow-hidden">
+                            <div id="vis3dMeterBass" class="h-full bg-[#00b24b] transition-all duration-75" style="width: 15%"></div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <span class="text-[#33d17a] font-bold">MID</span>
+                        <div class="w-8 h-1.5 bg-[#2e3035] rounded-full overflow-hidden">
+                            <div id="vis3dMeterMid" class="h-full bg-[#33d17a] transition-all duration-75" style="width: 15%"></div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <span class="text-[#0075ff] font-bold">HIGH</span>
+                        <div class="w-8 h-1.5 bg-[#2e3035] rounded-full overflow-hidden">
+                            <div id="vis3dMeterTreble" class="h-full bg-[#0075ff] transition-all duration-75" style="width: 15%"></div>
+                        </div>
+                    </div>
+                </div>
+
                 <p id="vinylLoadingText" class="text-[#9aa1b1] text-sm">Memuat model 3D Three.js...</p>
             </div>
 
@@ -301,7 +348,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-4">
                     <!-- Current Song Info -->
                     <div class="flex items-center space-x-3 min-w-0 w-full justify-center sm:justify-start text-left">
-                        <img id="vinylModalCover" src="{{ asset('image/queen1.jpg') }}" class="w-12 h-12 rounded-[10px] object-cover border border-[#2d2f33] flex-shrink-0">
+                        <img id="vinylModalCover" src="{{ asset('image/queen1.jpg') }}" decoding="async" class="w-12 h-12 rounded-[10px] object-cover border border-[#2d2f33] flex-shrink-0">
                         <div class="min-w-0 truncate">
                             <h4 id="vinylSongTitle" class="text-[14px] font-semibold text-[#f0f2f5] truncate">Bohemian Rhapsody</h4>
                             <p id="vinylSongArtist" class="text-[12px] font-semibold text-[#9aa1b1] truncate">Queen</p>
@@ -370,7 +417,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-4">
                     <!-- Current Song Info -->
                     <div class="flex items-center space-x-3 min-w-0 w-full justify-center sm:justify-start text-left">
-                        <img id="lyricsModalCover" src="{{ asset('image/queen1.jpg') }}" class="w-12 h-12 rounded-[10px] object-cover border border-[#2d2f33] flex-shrink-0">
+                        <img id="lyricsModalCover" src="{{ asset('image/queen1.jpg') }}" decoding="async" class="w-12 h-12 rounded-[10px] object-cover border border-[#2d2f33] flex-shrink-0">
                         <div class="min-w-0 truncate">
                             <h4 id="lyricsSongTitle" class="text-[14px] font-semibold text-[#f0f2f5] truncate">Bohemian Rhapsody</h4>
                             <p id="lyricsSongArtist" class="text-[12px] font-semibold text-[#9aa1b1] truncate">Queen</p>
@@ -811,10 +858,13 @@
         </div>
     </div>
 
-    <!-- Scripts -->
+    <!-- Scripts (Vendor lokal agar cepat meski sinyal WiFi lambat, dengan fallback CDN otomatis) -->
     <script>
         window.currentUser = @json(Auth::user());
     </script>
+    <script src="{{ asset('vendor/three.min.js') }}" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'"></script>
+    <script src="{{ asset('vendor/GLTFLoader.js') }}"></script>
+    <script src="{{ asset('vendor/cropper.min.js') }}" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js'"></script>
     <script src="{{ asset('js/minima-app.js') }}?v={{ filemtime(public_path('js/minima-app.js')) }}"></script>
 </body>
 </html>
