@@ -6,8 +6,11 @@ use App\Http\Controllers\PlaylistController;
 use App\Http\Controllers\ReviewController;
 use Illuminate\Support\Facades\Route;
 
-// Halaman Utama Minima Platform
+// Halaman Utama Minima Platform (mendukung deep link lagu ?song={id})
 Route::get('/', [MusicController::class, 'index'])->name('home');
+Route::get('/song/{id}', fn ($id) => redirect()->route('home', ['song' => (int) $id]))
+    ->whereNumber('id')
+    ->name('song.share');
 
 // API Routes untuk Interaksi Multimedia Front-end
 Route::prefix('api')->group(function () {

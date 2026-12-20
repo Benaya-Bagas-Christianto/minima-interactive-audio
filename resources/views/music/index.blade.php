@@ -63,9 +63,14 @@
                                     <h3 class="font-semibold text-[#f0f2f5] text-[15px] leading-[1.3] truncate cursor-pointer hover:text-[#00b24b] transition-colors" onclick="openMusicModal({{ $song->id }})">{{ $song->title }}</h3>
                                     <p class="text-[12px] font-semibold text-[#9aa1b1] leading-[1.3] truncate mt-1">{{ $song->artist }} • {{ $song->genre }}</p>
                                 </div>
-                                <div class="mt-2.5 pt-2 border-t border-[#2d2f33] flex items-center justify-between text-[12px] font-semibold text-[#9aa1b1]">
+                                <div class="mt-2.5 pt-2 border-t border-[#2d2f33] flex items-center justify-between gap-2 text-[12px] font-semibold text-[#9aa1b1]">
                                     <span>{{ $song->year }}</span>
-                                    <button onclick="openMusicModal({{ $song->id }})" class="text-[#0075ff] hover:underline font-semibold">Detail & Analisis →</button>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" onclick="event.stopPropagation(); openShareModal('song', {{ $song->id }})" class="text-[#9aa1b1] hover:text-[#00b24b] transition-colors p-0.5" title="Bagikan Lagu Ini">
+                                            <svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+                                        </button>
+                                        <button onclick="openMusicModal({{ $song->id }})" class="text-[#0075ff] hover:underline font-semibold">Detail & Analisis →</button>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -164,6 +169,9 @@
                             <button onclick="openVideoModal({{ $song->id }}, '{{ addslashes($song->title) }}', '{{ addslashes($song->artist) }}', '{{ $song->video_id }}', '{{ asset($song->image ?? 'image/queen1.jpg') }}')" class="w-8 h-8 rounded-[10px] bg-[#141415] hover:bg-red-600 text-red-400 hover:text-white border border-[#2d2f33] flex items-center justify-center transition-transform hover:scale-105" title="Tonton Video MV">
                                 <svg class="w-3.5 h-3.5 fill-current" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="m10 15l5.19-3L10 9zm11.56-7.83c.13.47.22 1.1.28 1.9c.07.8.1 1.49.1 2.09L22 12c0 2.19-.16 3.8-.44 4.83c-.25.9-.83 1.48-1.73 1.73c-.47.13-1.33.22-2.65.28c-1.3.07-2.49.1-3.59.1L12 19c-4.19 0-6.8-.16-7.83-.44c-.9-.25-1.48-.83-1.73-1.73c-.13-.47-.22-1.1-.28-1.9c-.07-.8-.1-1.49-.1-2.09L2 12c0-2.19.16-3.8.44-4.83c.25-.9.83-1.48 1.73-1.73c.47-.13 1.33-.22 2.65-.28c1.3-.07 2.49-.1 3.59-.1L12 5c4.19 0 6.8.16 7.83.44c.9.25 1.48.83 1.73 1.73"/></svg>
                             </button>
+                            <button type="button" onclick="openShareModal('song', {{ $song->id }})" class="w-8 h-8 rounded-[10px] bg-[#141415] hover:bg-[#383b42] text-[#00b24b] hover:text-white border border-[#2d2f33] flex items-center justify-center transition-transform hover:scale-105" title="Bagikan Lagu Ini">
+                                <svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+                            </button>
                         </div>
                     </div>
                 @endforeach
@@ -186,6 +194,28 @@
                     <p class="text-xs text-[#9aa1b1] leading-relaxed">
                         Platform jelajah musik interaktif berbasis Web dengan integrasi 5 elemen multimedia: Teks Analisis & Lirik, Gambar, Audio Digital Full, Video MV, dan Objek 3D Piringan Hitam.
                     </p>
+                    <!-- Quick Share Website Links -->
+                    <div class="pt-1">
+                        <p class="text-[11px] font-extrabold text-[#f0f2f5] uppercase tracking-wider mb-2">Bagikan Website</p>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="quickShareWebsite('whatsapp')" class="w-8 h-8 rounded-[8px] bg-[#2e3035] hover:bg-[#16291e] border border-[#2d2f33] hover:border-[#25D366]/60 text-[#25D366] flex items-center justify-center transition-colors" title="Bagikan ke WhatsApp">
+                                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91c0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2m5.79 14.12c-.24.68-1.41 1.3-1.95 1.38c-.5.08-1.14.11-1.84-.12c-.43-.14-.98-.32-1.69-.63c-2.97-1.28-4.91-4.27-5.06-4.47c-.15-.2-1.21-1.61-1.21-3.07s.77-2.18 1.04-2.48c.27-.3.59-.37.79-.37h.57c.18 0 .43-.07.67.51c.24.6.83 2.04.9 2.19c.07.15.12.32.02.52c-.1.2-.15.32-.3.5c-.15.17-.31.39-.44.52c-.15.15-.3.31-.13.61c.17.3.77 1.27 1.65 2.05c1.14 1.01 2.09 1.33 2.39 1.48c.3.15.47.12.64-.08c.18-.2.74-.86.94-1.16c.2-.3.4-.25.67-.15c.27.1 1.73.82 2.03.97c.3.15.5.22.57.34c.07.13.07.72-.17 1.4"/></svg>
+                            </button>
+                            <button type="button" onclick="quickShareWebsite('facebook')" class="w-8 h-8 rounded-[8px] bg-[#2e3035] hover:bg-[#162033] border border-[#2d2f33] hover:border-[#1877F2]/60 text-[#1877F2] flex items-center justify-center transition-colors" title="Bagikan ke Facebook">
+                                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.84 3.44 8.87 8 9.8V15H8v-3h2V9.5C10 7.57 11.57 6 13.5 6H16v3h-2c-.55 0-1 .45-1 1v2h3v3h-3v6.95c5.05-.5 9-4.76 9-9.95z"/></svg>
+                            </button>
+                            <button type="button" onclick="quickShareWebsite('instagram')" class="w-8 h-8 rounded-[8px] bg-[#2e3035] hover:bg-[#2a1724] border border-[#2d2f33] hover:border-[#E4405F]/60 text-[#E4405F] flex items-center justify-center transition-colors" title="Bagikan ke Instagram (Salin & Buka IG)">
+                                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8A1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5a5 5 0 0 1-5 5a5 5 0 0 1-5-5a5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3a3 3 0 0 0 3 3a3 3 0 0 0 3-3a3 3 0 0 0-3-3z"/></svg>
+                            </button>
+                            <button type="button" onclick="quickShareWebsite('x')" class="w-8 h-8 rounded-[8px] bg-[#2e3035] hover:bg-[#383b42] border border-[#2d2f33] text-[#f0f2f5] flex items-center justify-center transition-colors" title="Bagikan ke X (Twitter)">
+                                <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26l8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+                            </button>
+                            <button type="button" onclick="quickShareWebsite('copy')" class="px-2.5 h-8 rounded-[8px] bg-[#2e3035] hover:bg-[#383b42] border border-[#2d2f33] text-[#f0f2f5] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors" title="Salin Tautan Website">
+                                <svg class="w-3.5 h-3.5 text-[#00b24b]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                                <span>Copy Link</span>
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Kolom 2: Navigasi Utama -->
@@ -452,103 +482,296 @@
     </section>
 
     <!-- ==================== 6. TENTANG KAMI SECTION ==================== -->
-    <section id="about" class="section hidden transition-opacity duration-300">
-        <div class="text-center mb-14">
-            <h2 class="text-4xl md:text-5xl font-extrabold text-[#f0f2f5] mb-4 tracking-tight">Tentang Minima</h2>
-            <p class="text-[#9aa1b1] text-lg max-w-2xl mx-auto">
-                Platform multimedia interaktif berbasis Web yang menggabungkan teks, audio digital, video klip, dan objek 3D piringan hitam (*vinyl*).
-            </p>
-        </div>
+    @php
+        $aboutSongsCollection = isset($allMusics) ? $allMusics : collect();
+        $aboutTotalSongs = $aboutSongsCollection->count() ?: 200;
+        $aboutTotalArtists = isset($artistsCount) && $artistsCount > 0 ? $artistsCount : 40;
+        $aboutTotalGenres = isset($genres) && $genres->count() > 0 ? $genres->count() : 8;
+        $aboutYearMin = $aboutSongsCollection->min('year') ?: 1956;
+        $aboutYearMax = $aboutSongsCollection->max('year') ?: 2025;
+    @endphp
+    <section id="about" class="section hidden transition-opacity duration-300 space-y-10">
+        <!-- Hero Banner Studio + Statistik Katalog Real-Time -->
+        <div class="relative overflow-hidden bg-[#2e3035] rounded-[20px] p-7 sm:p-10 border border-[#2d2f33]">
+            <div class="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full bg-[#00b24b]/10 blur-3xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 -right-24 w-72 h-72 rounded-full bg-[#0075ff]/10 blur-3xl"></div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-14">
-            <div class="bg-[#2e3035] rounded-[16px] p-7 border border-[#2d2f33]">
-                <h3 class="text-[20px] font-extrabold text-[#f0f2f5] mb-3 flex items-center gap-2.5">
-                    <svg class="w-5 h-5 text-[#00b24b] flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>
-                        <path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/>
+            <div class="relative z-10 text-center max-w-3xl mx-auto">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#141415] border border-[#2d2f33] text-[11px] font-bold uppercase tracking-wider text-[#f0f2f5] mb-4">
+                    <svg class="w-3.5 h-3.5 text-[#00b24b]" viewBox="0 0 24 24" fill="currentColor">
+                        <rect x="3" y="8" width="4" height="8" rx="1" class="opacity-70"></rect>
+                        <rect x="9" y="4" width="6" height="16" rx="2"></rect>
+                        <rect x="17" y="8" width="4" height="8" rx="1" class="opacity-70"></rect>
                     </svg>
-                    <span>Visi Proyek</span>
-                </h3>
-                <p class="text-[#9aa1b1] leading-relaxed text-[14px] text-justify">
-                    Mengembangkan aplikasi multimedia interaktif berbasis Web yang inklusif dan edukatif, di mana musik lintas era dapat diapresiasi secara visual dan auditori melalui perpaduan audio resolusi tinggi, video klip, serta teknologi 3D WebGL modern.
+                    <span>Platform Musik Multimedia Interaktif</span>
+                </div>
+
+                <h2 class="text-4xl md:text-5xl font-extrabold text-[#f0f2f5] mb-3 tracking-tight">Tentang Minima</h2>
+                <p class="text-[#9aa1b1] text-[15px] sm:text-base leading-relaxed">
+                    Menyatukan audio digital latensi rendah, lirik tersinkronisasi, telaah makna lagu, video musik HD, serta panggung 3D Piringan Hitam &amp; 3D Audio Visualizer FFT dalam satu pengalaman web yang ringkas.
                 </p>
             </div>
-            <div class="bg-[#2e3035] rounded-[16px] p-7 border border-[#2d2f33]">
-                <h3 class="text-[20px] font-extrabold text-[#f0f2f5] mb-3 flex items-center gap-2.5">
-                    <svg class="w-5 h-5 text-[#0075ff] flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"/>
-                        <circle cx="12" cy="12" r="6"/>
-                        <circle cx="12" cy="12" r="2"/>
-                    </svg>
-                    <span>Misi Proyek</span>
-                </h3>
-                <ul class="space-y-2.5 text-[#9aa1b1] text-[14px]">
-                    <li class="flex items-start gap-2.5">
-                        <svg class="w-4 h-4 text-[#00b24b] mt-0.5 flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-                        <span>Menyajikan kurasi 200+ karya musik lintas 8 era genre lengkap dengan analisis latar belakang.</span>
-                    </li>
-                    <li class="flex items-start gap-2.5">
-                        <svg class="w-4 h-4 text-[#00b24b] mt-0.5 flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-                        <span>Mengintegrasikan elemen multimedia esensial: Teks, Audio Player, Video Musik, dan Objek 3D Vinyl.</span>
-                    </li>
-                    <li class="flex items-start gap-2.5">
-                        <svg class="w-4 h-4 text-[#00b24b] mt-0.5 flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-                        <span>Menerapkan arsitektur Model-View-Controller (MVC) menggunakan Laravel 13 dan database relasional.</span>
-                    </li>
-                </ul>
+
+            <!-- Live Stat Strip -->
+            <div class="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3.5 mt-8">
+                <div class="bg-[#141415]/90 rounded-[14px] p-4 border border-[#2d2f33] text-center hover:border-[#00b24b]/60 transition-colors">
+                    <div class="text-2xl sm:text-3xl font-extrabold text-[#00b24b] tracking-tight">{{ $aboutTotalSongs }}</div>
+                    <div class="text-[12px] font-semibold text-[#f0f2f5] mt-1">Lagu Terkurasi</div>
+                    <div class="text-[11px] text-[#9aa1b1] mt-0.5">Era {{ $aboutYearMin }}–{{ $aboutYearMax }}</div>
+                </div>
+                <div class="bg-[#141415]/90 rounded-[14px] p-4 border border-[#2d2f33] text-center hover:border-[#0075ff]/60 transition-colors">
+                    <div class="text-2xl sm:text-3xl font-extrabold text-[#0075ff] tracking-tight">{{ $aboutTotalArtists }}</div>
+                    <div class="text-[12px] font-semibold text-[#f0f2f5] mt-1">Musisi &amp; Band</div>
+                    <div class="text-[11px] text-[#9aa1b1] mt-0.5">Lengkap Profil &amp; Bio</div>
+                </div>
+                <div class="bg-[#141415]/90 rounded-[14px] p-4 border border-[#2d2f33] text-center hover:border-[#00b24b]/60 transition-colors">
+                    <div class="text-2xl sm:text-3xl font-extrabold text-[#00b24b] tracking-tight">{{ $aboutTotalGenres }}</div>
+                    <div class="text-[12px] font-semibold text-[#f0f2f5] mt-1">Genre Musik</div>
+                    <div class="text-[11px] text-[#9aa1b1] mt-0.5">Filter Era &amp; Pencarian</div>
+                </div>
+                <div class="bg-[#141415]/90 rounded-[14px] p-4 border border-[#2d2f33] text-center hover:border-[#0075ff]/60 transition-colors">
+                    <div class="text-2xl sm:text-3xl font-extrabold text-[#0075ff] tracking-tight">2 + 3</div>
+                    <div class="text-[12px] font-semibold text-[#f0f2f5] mt-1">Model 3D &amp; Preset FFT</div>
+                    <div class="text-[11px] text-[#9aa1b1] mt-0.5">Blender GLB &amp; WebGL</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Grid 6 Pilar Fitur Multimedia Interaktif (Bisa Langsung Dicoba) -->
+        <div>
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-5">
+                <div>
+                    <h3 class="text-2xl font-extrabold text-[#f0f2f5] tracking-tight">Eksplorasi Elemen Multimedia</h3>
+                    <p class="text-sm text-[#9aa1b1] mt-0.5">Klik tombol pada setiap kartu untuk mencoba langsung fitur interaktif Minima.</p>
+                </div>
+                <span class="text-xs font-semibold text-[#00b24b] bg-[#2e3035] border border-[#2d2f33] px-3 py-1 rounded-full self-start sm:self-auto">
+                    Teks • Gambar • Audio • Video • Animasi • 3D
+                </span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- 1. 3D Vinyl Turntable -->
+                <div class="group bg-[#2e3035] hover:bg-[#34373d] rounded-[16px] p-5 border border-[#2d2f33] hover:border-[#00b24b]/60 transition-all flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-3.5">
+                            <span class="w-10 h-10 rounded-[12px] bg-[#141415] border border-[#2d2f33] flex items-center justify-center text-[#00b24b]">
+                                <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3.937A9 9 0 1 0 21 12"/><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0m8-8a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/><path d="m20 4l-3.5 10l-2.5 2"/></svg>
+                            </span>
+                            <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#141415] text-[#00b24b] border border-[#2d2f33]">3D • Blender GLB</span>
+                        </div>
+                        <h4 class="text-[17px] font-extrabold text-[#f0f2f5] mb-1.5">Piringan Hitam 3D</h4>
+                        <p class="text-[13px] text-[#9aa1b1] leading-relaxed">
+                            Simulasi turntable analog hasil pemodelan Blender dengan rotasi kamera bebas 360°, stiker album dinamis, dan lengan tonearm mekanis.
+                        </p>
+                    </div>
+                    <button type="button" onclick="launchAboutInteractiveDemo('vinyl')" class="mt-4 w-full py-2 px-3 rounded-[10px] bg-[#141415] hover:bg-[#00b24b] text-[#f0f2f5] hover:text-white border border-[#2d2f33] hover:border-[#00b24b] text-[13px] font-semibold transition-colors flex items-center justify-between">
+                        <span>Coba Piringan 3D</span>
+                        <span>&rarr;</span>
+                    </button>
+                </div>
+
+                <!-- 2. 3D Audio Visualizer FFT -->
+                <div class="group bg-[#2e3035] hover:bg-[#34373d] rounded-[16px] p-5 border border-[#2d2f33] hover:border-[#0075ff]/60 transition-all flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-3.5">
+                            <span class="w-10 h-10 rounded-[12px] bg-[#141415] border border-[#2d2f33] flex items-center justify-center text-[#0075ff]">
+                                <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg>
+                            </span>
+                            <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#141415] text-[#0075ff] border border-[#2d2f33]">3D • Web Audio FFT</span>
+                        </div>
+                        <h4 class="text-[17px] font-extrabold text-[#f0f2f5] mb-1.5">3D Audio Visualizer</h4>
+                        <p class="text-[13px] text-[#9aa1b1] leading-relaxed">
+                            Reaktivitas spektrum audio 60 FPS dengan 3 mode (AudioFabric Wave, Spectrum + Caps, Morph Sphere) serta telemetry BASS, MID, HIGH.
+                        </p>
+                    </div>
+                    <button type="button" onclick="launchAboutInteractiveDemo('visualizer')" class="mt-4 w-full py-2 px-3 rounded-[10px] bg-[#141415] hover:bg-[#0075ff] text-[#f0f2f5] hover:text-white border border-[#2d2f33] hover:border-[#0075ff] text-[13px] font-semibold transition-colors flex items-center justify-between">
+                        <span>Buka Visualizer FFT</span>
+                        <span>&rarr;</span>
+                    </button>
+                </div>
+
+                <!-- 3. Fast-Path HTTP 206 Audio -->
+                <div class="group bg-[#2e3035] hover:bg-[#34373d] rounded-[16px] p-5 border border-[#2d2f33] hover:border-[#00b24b]/60 transition-all flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-3.5">
+                            <span class="w-10 h-10 rounded-[12px] bg-[#141415] border border-[#2d2f33] flex items-center justify-center text-[#00b24b]">
+                                <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                            </span>
+                            <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#141415] text-[#00b24b] border border-[#2d2f33]">Audio • HTTP 206</span>
+                        </div>
+                        <h4 class="text-[17px] font-extrabold text-[#f0f2f5] mb-1.5">Audio Player Persisten</h4>
+                        <p class="text-[13px] text-[#9aa1b1] leading-relaxed">
+                            Streaming audio byte-range berlatensi rendah (&lt; 1 ms) yang tetap berjalan mulus saat berpindah halaman atau menutup jendela modal.
+                        </p>
+                    </div>
+                    <button type="button" onclick="launchAboutInteractiveDemo('audio')" class="mt-4 w-full py-2 px-3 rounded-[10px] bg-[#141415] hover:bg-[#00b24b] text-[#f0f2f5] hover:text-white border border-[#2d2f33] hover:border-[#00b24b] text-[13px] font-semibold transition-colors flex items-center justify-between">
+                        <span>Putar Sampel Lagu</span>
+                        <span>&rarr;</span>
+                    </button>
+                </div>
+
+                <!-- 4. Live-Synced Lyrics & Analisis -->
+                <div class="group bg-[#2e3035] hover:bg-[#34373d] rounded-[16px] p-5 border border-[#2d2f33] hover:border-[#0075ff]/60 transition-all flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-3.5">
+                            <span class="w-10 h-10 rounded-[12px] bg-[#141415] border border-[#2d2f33] flex items-center justify-center text-[#0075ff]">
+                                <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                            </span>
+                            <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#141415] text-[#0075ff] border border-[#2d2f33]">Teks • Live Sync</span>
+                        </div>
+                        <h4 class="text-[17px] font-extrabold text-[#f0f2f5] mb-1.5">Lirik Interaktif &amp; Makna</h4>
+                        <p class="text-[13px] text-[#9aa1b1] leading-relaxed">
+                            Lirik karaoke tersinkronisasi real-time lengkap dengan auto-scroll, lompat waktu saat diklik, serta telaah komposisi lagu instan (0 ms).
+                        </p>
+                    </div>
+                    <button type="button" onclick="launchAboutInteractiveDemo('lyrics')" class="mt-4 w-full py-2 px-3 rounded-[10px] bg-[#141415] hover:bg-[#0075ff] text-[#f0f2f5] hover:text-white border border-[#2d2f33] hover:border-[#0075ff] text-[13px] font-semibold transition-colors flex items-center justify-between">
+                        <span>Buka Live Lirik</span>
+                        <span>&rarr;</span>
+                    </button>
+                </div>
+
+                <!-- 5. Video MV & Audiovisualizer Fallback -->
+                <div class="group bg-[#2e3035] hover:bg-[#34373d] rounded-[16px] p-5 border border-[#2d2f33] hover:border-red-500/60 transition-all flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-3.5">
+                            <span class="w-10 h-10 rounded-[12px] bg-[#141415] border border-[#2d2f33] flex items-center justify-center text-red-400">
+                                <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="m10 15l5.19-3L10 9zm11.56-7.83c.13.47.22 1.1.28 1.9c.07.8.1 1.49.1 2.09L22 12c0 2.19-.16 3.8-.44 4.83c-.25.9-.83 1.48-1.73 1.73c-.47.13-1.33.22-2.65.28c-1.3.07-2.49.1-3.59.1L12 19c-4.19 0-6.8-.16-7.83-.44c-.9-.25-1.48-.83-1.73-1.73c-.13-.47-.22-1.1-.28-1.9c-.07-.8-.1-1.49-.1-2.09L2 12c0-2.19.16-3.8.44-4.83c.25-.9.83-1.48 1.73-1.73c.47-.13 1.33-.22 2.65-.28c1.3-.07 2.49-.1 3.59-.1L12 5c4.19 0 6.8.16 7.83.44c.9.25 1.48.83 1.73 1.73"/></svg>
+                            </span>
+                            <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#141415] text-red-400 border border-[#2d2f33]">Video • YouTube HD</span>
+                        </div>
+                        <h4 class="text-[17px] font-extrabold text-[#f0f2f5] mb-1.5">Video MV &amp; Mode Studio</h4>
+                        <p class="text-[13px] text-[#9aa1b1] leading-relaxed">
+                            Pemutar Video Musik resmi 16:9 terintegrasi yang otomatis beralih ke Audiovisualizer Studio HD apabila video dibatasi hak cipta.
+                        </p>
+                    </div>
+                    <button type="button" onclick="launchAboutInteractiveDemo('video')" class="mt-4 w-full py-2 px-3 rounded-[10px] bg-[#141415] hover:bg-red-600 text-[#f0f2f5] hover:text-white border border-[#2d2f33] hover:border-red-600 text-[13px] font-semibold transition-colors flex items-center justify-between">
+                        <span>Tonton Video MV</span>
+                        <span>&rarr;</span>
+                    </button>
+                </div>
+
+                <!-- 6. Katalog, Playlist & Cropper 1:1 -->
+                <div class="group bg-[#2e3035] hover:bg-[#34373d] rounded-[16px] p-5 border border-[#2d2f33] hover:border-[#00b24b]/60 transition-all flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-3.5">
+                            <span class="w-10 h-10 rounded-[12px] bg-[#141415] border border-[#2d2f33] flex items-center justify-center text-[#00b24b]">
+                                <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                            </span>
+                            <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#141415] text-[#00b24b] border border-[#2d2f33]">Gambar • Playlist</span>
+                        </div>
+                        <h4 class="text-[17px] font-extrabold text-[#f0f2f5] mb-1.5">Katalog, Playlist &amp; Ulasan</h4>
+                        <p class="text-[13px] text-[#9aa1b1] leading-relaxed">
+                            Eksplorasi 8 genre lintas dekade, akun &amp; playlist pribadi dengan pemotong kover 1:1 (Cropper.js), ulasan bintang, dan berbagi media sosial.
+                        </p>
+                    </div>
+                    <button type="button" onclick="showSection('discover', document.querySelectorAll('.nav-btn')[1]); window.scrollTo({ top: 0, behavior: 'smooth' });" class="mt-4 w-full py-2 px-3 rounded-[10px] bg-[#141415] hover:bg-[#00b24b] text-[#f0f2f5] hover:text-white border border-[#2d2f33] hover:border-[#00b24b] text-[13px] font-semibold transition-colors flex items-center justify-between">
+                        <span>Jelajahi Katalog</span>
+                        <span>&rarr;</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Teknologi di Balik Minima -->
+        <div class="bg-[#2e3035] rounded-[16px] p-5 sm:p-6 border border-[#2d2f33]">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h3 class="text-[15px] font-extrabold text-[#f0f2f5]">Teknologi di Balik Minima</h3>
+                    <p class="text-xs text-[#9aa1b1] mt-0.5">Arsitektur MVC, aset 3D lokal, dan API multimedia terintegrasi.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <span class="px-3 py-1 rounded-full bg-[#141415] border border-[#2d2f33] text-xs font-semibold text-[#f0f2f5]">PHP 8.3</span>
+                    <span class="px-3 py-1 rounded-full bg-[#141415] border border-[#2d2f33] text-xs font-semibold text-[#00b24b]">Laravel 13 (MVC)</span>
+                    <span class="px-3 py-1 rounded-full bg-[#141415] border border-[#2d2f33] text-xs font-semibold text-[#f0f2f5]">SQLite 3</span>
+                    <span class="px-3 py-1 rounded-full bg-[#141415] border border-[#2d2f33] text-xs font-semibold text-[#0075ff]">Blender 4.x (.glb)</span>
+                    <span class="px-3 py-1 rounded-full bg-[#141415] border border-[#2d2f33] text-xs font-semibold text-[#0075ff]">Three.js WebGL</span>
+                    <span class="px-3 py-1 rounded-full bg-[#141415] border border-[#2d2f33] text-xs font-semibold text-[#00b24b]">Web Audio API (FFT)</span>
+                    <span class="px-3 py-1 rounded-full bg-[#141415] border border-[#2d2f33] text-xs font-semibold text-[#f0f2f5]">Tailwind CSS</span>
+                    <span class="px-3 py-1 rounded-full bg-[#141415] border border-[#2d2f33] text-xs font-semibold text-[#f0f2f5]">Cropper.js</span>
+                    <span class="px-3 py-1 rounded-full bg-[#141415] border border-[#2d2f33] text-xs font-semibold text-[#9aa1b1]">LRCLIB API</span>
+                    <span class="px-3 py-1 rounded-full bg-[#141415] border border-[#2d2f33] text-xs font-semibold text-red-400">YouTube IFrame API</span>
+                </div>
             </div>
         </div>
 
         <!-- Profil Tim Pengembang (Kelompok 2 Kelas 17.5A.27) -->
-        <div class="bg-[#2e3035] rounded-[16px] p-8 sm:p-10 border border-[#2d2f33] text-center relative overflow-hidden">
+        <div class="bg-[#2e3035] rounded-[20px] p-7 sm:p-10 border border-[#2d2f33] text-center relative overflow-hidden">
             <div class="relative z-10">
-                <span class="inline-block text-[12px] font-semibold text-white uppercase tracking-wider bg-[#0075ff] px-3 py-1 rounded-full">Project Akhir Sistem Multimedia</span>
-                <h3 class="text-3xl font-extrabold text-[#f0f2f5] mt-3 mb-2">Tim Pengembang (Kelompok 2)</h3>
-                <p class="text-[#9aa1b1] text-sm mb-10">Kelas 17.5A.27 • Universitas Bina Sarana Informatika</p>
+                <span class="inline-block text-[11px] font-bold text-white uppercase tracking-wider bg-[#0075ff] px-3.5 py-1 rounded-full">Project Akhir Sistem Multimedia</span>
+                <h3 class="text-3xl font-extrabold text-[#f0f2f5] mt-3 mb-1.5">Tim Pengembang (Kelompok 2)</h3>
+                <p class="text-[#9aa1b1] text-sm mb-8">Kelas 17.5A.27 &bull; Program Studi Teknologi Informasi (S1) &bull; Universitas Bina Sarana Informatika</p>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-left">
                     <!-- Muhammad Surya Triabadi -->
-                    <div class="bg-[#141415] p-5 rounded-[16px] border border-[#2d2f33] hover:border-[#0075ff] transition-colors">
-                        <div class="w-11 h-11 bg-[#0075ff] text-white rounded-full flex items-center justify-center font-extrabold mb-3 text-base">
+                    <div class="bg-[#141415] p-5 rounded-[16px] border border-[#2d2f33] hover:border-[#0075ff] hover:-translate-y-0.5 transition-all">
+                        <div class="w-11 h-11 bg-[#0075ff] text-white rounded-full flex items-center justify-center font-extrabold mb-3.5 text-base ring-4 ring-[#0075ff]/15">
                             MS
                         </div>
-                        <h4 class="font-semibold text-[#f0f2f5] text-[15px]">Muhammad Surya Triabadi</h4>
-                        <p class="text-xs text-[#9aa1b1]">NIM: 17240151</p>
-                        <a href="https://instagram.com/surrddawg" target="_blank" class="text-[12px] text-[#0075ff] hover:underline mt-2 inline-block">@surrddawg</a>
+                        <h4 class="font-semibold text-[#f0f2f5] text-[15px] leading-snug">Muhammad Surya Triabadi</h4>
+                        <p class="text-xs font-mono text-[#9aa1b1] mt-1">NIM: 17240151</p>
+                        <a href="https://instagram.com/surrddawg" target="_blank" rel="noopener noreferrer" class="text-[12px] text-[#0075ff] hover:underline mt-3 inline-flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8A1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5a5 5 0 0 1-5 5a5 5 0 0 1-5-5a5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3a3 3 0 0 0 3 3a3 3 0 0 0 3-3a3 3 0 0 0-3-3z"/></svg>
+                            <span>@surrddawg</span>
+                        </a>
                     </div>
 
                     <!-- Al Muzamil Sahri Ramadhan -->
-                    <div class="bg-[#141415] p-5 rounded-[16px] border border-[#2d2f33] hover:border-[#00b24b] transition-colors">
-                        <div class="w-11 h-11 bg-[#00b24b] text-white rounded-full flex items-center justify-center font-extrabold mb-3 text-base">
+                    <div class="bg-[#141415] p-5 rounded-[16px] border border-[#2d2f33] hover:border-[#00b24b] hover:-translate-y-0.5 transition-all">
+                        <div class="w-11 h-11 bg-[#00b24b] text-white rounded-full flex items-center justify-center font-extrabold mb-3.5 text-base ring-4 ring-[#00b24b]/15">
                             AM
                         </div>
-                        <h4 class="font-semibold text-[#f0f2f5] text-[15px]">Al Muzamil Sahri Ramadhan</h4>
-                        <p class="text-xs text-[#9aa1b1]">NIM: 17240641</p>
-                        <a href="https://instagram.com/almzmlsahrii_" target="_blank" class="text-[12px] text-[#0075ff] hover:underline mt-2 inline-block">@almzmlsahrii_</a>
+                        <h4 class="font-semibold text-[#f0f2f5] text-[15px] leading-snug">Al Muzamil Sahri Ramadhan</h4>
+                        <p class="text-xs font-mono text-[#9aa1b1] mt-1">NIM: 17240641</p>
+                        <a href="https://instagram.com/almzmlsahrii_" target="_blank" rel="noopener noreferrer" class="text-[12px] text-[#00b24b] hover:underline mt-3 inline-flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8A1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5a5 5 0 0 1-5 5a5 5 0 0 1-5-5a5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3a3 3 0 0 0 3 3a3 3 0 0 0 3-3a3 3 0 0 0-3-3z"/></svg>
+                            <span>@almzmlsahrii_</span>
+                        </a>
                     </div>
 
                     <!-- Benaya Bagas Christianto -->
-                    <div class="bg-[#141415] p-5 rounded-[16px] border border-[#2d2f33] hover:border-[#0075ff] transition-colors">
-                        <div class="w-11 h-11 bg-[#0075ff] text-white rounded-full flex items-center justify-center font-extrabold mb-3 text-base">
+                    <div class="bg-[#141415] p-5 rounded-[16px] border border-[#2d2f33] hover:border-[#0075ff] hover:-translate-y-0.5 transition-all">
+                        <div class="w-11 h-11 bg-[#0075ff] text-white rounded-full flex items-center justify-center font-extrabold mb-3.5 text-base ring-4 ring-[#0075ff]/15">
                             BB
                         </div>
-                        <h4 class="font-semibold text-[#f0f2f5] text-[15px]">Benaya Bagas Christianto</h4>
-                        <p class="text-xs text-[#9aa1b1]">NIM: 17240313</p>
-                        <a href="https://www.instagram.com/nothingyoucanfoundhere/" target="_blank" class="text-[12px] text-[#0075ff] hover:underline mt-2 inline-block">@nothingyoucanfoundhere</a>
+                        <h4 class="font-semibold text-[#f0f2f5] text-[15px] leading-snug">Benaya Bagas Christianto</h4>
+                        <p class="text-xs font-mono text-[#9aa1b1] mt-1">NIM: 17240313</p>
+                        <a href="https://www.instagram.com/nothingyoucanfoundhere/" target="_blank" rel="noopener noreferrer" class="text-[12px] text-[#0075ff] hover:underline mt-3 inline-flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 fill-current flex-shrink-0" viewBox="0 0 24 24"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8A1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5a5 5 0 0 1-5 5a5 5 0 0 1-5-5a5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3a3 3 0 0 0 3 3a3 3 0 0 0 3-3a3 3 0 0 0-3-3z"/></svg>
+                            <span class="truncate">@nothingyoucanfoundhere</span>
+                        </a>
                     </div>
 
                     <!-- Reihan Rismana -->
-                    <div class="bg-[#141415] p-5 rounded-[16px] border border-[#2d2f33] hover:border-[#00b24b] transition-colors">
-                        <div class="w-11 h-11 bg-[#00b24b] text-white rounded-full flex items-center justify-center font-extrabold mb-3 text-base">
+                    <div class="bg-[#141415] p-5 rounded-[16px] border border-[#2d2f33] hover:border-[#00b24b] hover:-translate-y-0.5 transition-all">
+                        <div class="w-11 h-11 bg-[#00b24b] text-white rounded-full flex items-center justify-center font-extrabold mb-3.5 text-base ring-4 ring-[#00b24b]/15">
                             RR
                         </div>
-                        <h4 class="font-semibold text-[#f0f2f5] text-[15px]">Reihan Rismana</h4>
-                        <p class="text-xs text-[#9aa1b1]">NIM: 17240196</p>
-                        <a href="https://www.instagram.com/rehanrismana/" target="_blank" class="text-[12px] text-[#0075ff] hover:underline mt-2 inline-block">@rehanrismana</a>
+                        <h4 class="font-semibold text-[#f0f2f5] text-[15px] leading-snug">Reihan Rismana</h4>
+                        <p class="text-xs font-mono text-[#9aa1b1] mt-1">NIM: 17240196</p>
+                        <a href="https://www.instagram.com/rehanrismana/" target="_blank" rel="noopener noreferrer" class="text-[12px] text-[#00b24b] hover:underline mt-3 inline-flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8A1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5a5 5 0 0 1-5 5a5 5 0 0 1-5-5a5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3a3 3 0 0 0 3 3a3 3 0 0 0 3-3a3 3 0 0 0-3-3z"/></svg>
+                            <span>@rehanrismana</span>
+                        </a>
                     </div>
                 </div>
 
-                <p class="text-[#53575f] text-xs mt-10">© 2026 Minima Multimedia Project • Dilengkapi Elemen Teks, Audio, Video, dan Objek 3D</p>
+                <!-- Action Buttons Bar -->
+                <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
+                    <button type="button" onclick="openShareModal('web')" class="px-4 py-2.5 rounded-[10px] bg-[#00b24b] hover:bg-[#00c853] text-white text-[13px] font-semibold inline-flex items-center gap-2 transition-colors">
+                        <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+                        <span>Bagikan Platform Minima</span>
+                    </button>
+                    <button type="button" onclick="showSection('home', document.querySelectorAll('.nav-btn')[0]); window.scrollTo({ top: 0, behavior: 'smooth' });" class="px-4 py-2.5 rounded-[10px] bg-[#0075ff] hover:bg-[#0062d6] text-white text-[13px] font-semibold inline-flex items-center gap-2 transition-colors">
+                        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M7.5 5.5v13l10-6.5z"/></svg>
+                        <span>Mulai Jelajahi Musik</span>
+                    </button>
+                    <a href="https://github.com/Benaya-Bagas-Christianto/minima-interactive-audio" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-[10px] bg-[#141415] hover:bg-[#383b42] text-[#f0f2f5] border border-[#2d2f33] text-[13px] font-semibold inline-flex items-center gap-2 transition-colors">
+                        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5c.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34c-.46-1.16-1.11-1.47-1.11-1.47c-.91-.62.07-.6.07-.6c1 .07 1.53 1.03 1.53 1.03c.87 1.52 2.34 1.07 2.91.83c.09-.65.35-1.09.63-1.34c-2.22-.25-4.55-1.11-4.55-4.92c0-1.11.38-2 1.03-2.71c-.1-.25-.45-1.29.1-2.64c0 0 .84-.27 2.75 1.02c.79-.22 1.65-.33 2.5-.33s1.71.11 2.5.33c1.91-1.29 2.75-1.02 2.75-1.02c.55 1.35.2 2.39.1 2.64c.65.71 1.03 1.6 1.03 2.71c0 3.82-2.34 4.66-4.57 4.91c.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2"/></svg>
+                        <span>Repositori GitHub</span>
+                    </a>
+                </div>
+
+                <p class="text-[#53575f] text-xs mt-7">&copy; 2026 Minima Interactive Audio &bull; Proyek Sistem Multimedia Kelompok 2</p>
             </div>
         </div>
     </section>
@@ -596,6 +819,10 @@
                         <button id="modalOpenVideoBtn" class="w-full bg-[#141415] hover:bg-[#383b42] text-[#f0f2f5] font-semibold py-2.5 px-3 rounded-[12px] text-[14px] leading-[1.4] transition-colors flex items-center justify-center gap-2.5 border border-[#2d2f33]">
                             <svg class="w-4 h-4 text-red-500 fill-current flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="m10 15l5.19-3L10 9zm11.56-7.83c.13.47.22 1.1.28 1.9c.07.8.1 1.49.1 2.09L22 12c0 2.19-.16 3.8-.44 4.83c-.25.9-.83 1.48-1.73 1.73c-.47.13-1.33.22-2.65.28c-1.3.07-2.49.1-3.59.1L12 19c-4.19 0-6.8-.16-7.83-.44c-.9-.25-1.48-.83-1.73-1.73c-.13-.47-.22-1.1-.28-1.9c-.07-.8-.1-1.49-.1-2.09L2 12c0-2.19.16-3.8.44-4.83c.25-.9.83-1.48 1.73-1.73c.47-.13 1.33-.22 2.65-.28c1.3-.07 2.49-.1 3.59-.1L12 5c4.19 0 6.8.16 7.83.44c.9.25 1.48.83 1.73 1.73"/></svg>
                             <span>Tonton Video Musik (MV)</span>
+                        </button>
+                        <button id="modalShareSongBtn" type="button" class="w-full bg-[#141415] hover:bg-[#383b42] text-[#f0f2f5] font-semibold py-2.5 px-3 rounded-[12px] text-[14px] leading-[1.4] transition-colors flex items-center justify-center gap-2.5 border border-[#2d2f33]">
+                            <svg class="w-4 h-4 text-[#00b24b] flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+                            <span>Bagikan Lagu (WA, FB, IG, X)</span>
                         </button>
                     </div>
 

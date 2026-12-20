@@ -5,7 +5,32 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Minima - Platform Jelajah Musik Interaktif & Objek 3D</title>
+    @php
+        $ogTitle = isset($sharedSong) && $sharedSong
+            ? "{$sharedSong->title} — {$sharedSong->artist} | Minima Interactive Audio"
+            : 'Minima - Platform Jelajah Musik Interaktif & Objek 3D';
+        $ogDesc = isset($sharedSong) && $sharedSong
+            ? \Illuminate\Support\Str::limit(strip_tags($sharedSong->description ?? "Dengarkan {$sharedSong->title} oleh {$sharedSong->artist} lengkap dengan Piringan 3D Vinyl, 3D Audio Visualizer FFT, Lirik Tersinkronisasi, dan Video MV."), 155)
+            : 'Platform jelajah musik interaktif berbasis web dengan 200+ lagu lintas era, Piringan 3D Vinyl Blender, 3D Audio Visualizer FFT, Live-Synced Lyrics, dan Video MV.';
+        $ogImage = isset($sharedSong) && $sharedSong && $sharedSong->image
+            ? asset($sharedSong->image)
+            : asset('image/login-bg-hd.jpg');
+        $ogUrl = isset($sharedSong) && $sharedSong
+            ? route('home', ['song' => $sharedSong->id])
+            : route('home');
+    @endphp
+    <title>{{ $ogTitle }}</title>
+    <meta name="description" content="{{ $ogDesc }}">
+    <meta property="og:type" content="{{ isset($sharedSong) && $sharedSong ? 'music.song' : 'website' }}">
+    <meta property="og:site_name" content="Minima Interactive Audio">
+    <meta property="og:title" content="{{ $ogTitle }}">
+    <meta property="og:description" content="{{ $ogDesc }}">
+    <meta property="og:image" content="{{ $ogImage }}">
+    <meta property="og:url" content="{{ $ogUrl }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ $ogTitle }}">
+    <meta name="twitter:description" content="{{ $ogDesc }}">
+    <meta name="twitter:image" content="{{ $ogImage }}">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=2">
     <link rel="shortcut icon" href="{{ asset('favicon.svg') }}?v=2">
 
@@ -136,6 +161,12 @@
                         </div>
                     </div>
 
+                    <!-- Bagikan Website Button -->
+                    <button type="button" onclick="openShareModal('web')" class="h-10 px-2.5 sm:px-3 rounded-[10px] bg-[#2e3035] hover:bg-[#383b42] border border-[#2d2f33] text-[#f0f2f5] text-[13px] font-semibold transition-colors inline-flex items-center justify-center gap-1.5 flex-shrink-0 whitespace-nowrap" title="Bagikan Website Minima ke Media Sosial">
+                        <svg class="w-4 h-4 text-[#00b24b] flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+                        <span class="hidden xl:inline">Bagikan</span>
+                    </button>
+
                     <!-- User Account Auth Button / Profile Badge -->
                     <div id="navAuthContainer" class="flex items-center flex-shrink-0">
                         @auth
@@ -243,6 +274,11 @@
                     <button onclick="openVideoModalForCurrentSong()" class="h-8 px-2.5 rounded-[8px] bg-[#141415] hover:bg-red-600 border border-[#2d2f33] text-[13px] font-semibold text-[#f0f2f5] hover:text-white transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap group" title="Tonton Video Musik Resmi">
                         <svg class="w-4 h-4 text-red-500 group-hover:text-white fill-current flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><title>youtube</title><path fill="currentColor" d="m10 15l5.19-3L10 9zm11.56-7.83c.13.47.22 1.1.28 1.9c.07.8.1 1.49.1 2.09L22 12c0 2.19-.16 3.8-.44 4.83c-.25.9-.83 1.48-1.73 1.73c-.47.13-1.33.22-2.65.28c-1.3.07-2.49.1-3.59.1L12 19c-4.19 0-6.8-.16-7.83-.44c-.9-.25-1.48-.83-1.73-1.73c-.13-.47-.22-1.1-.28-1.9c-.07-.8-.1-1.49-.1-2.09L2 12c0-2.19.16-3.8.44-4.83c.25-.9.83-1.48 1.73-1.73c.47-.13 1.33-.22 2.65-.28c1.3-.07 2.49-.1 3.59-.1L12 5c4.19 0 6.8.16 7.83.44c.9.25 1.48.83 1.73 1.73"/></svg>
                         <span class="hidden sm:inline">Video MV</span>
+                    </button>
+
+                    <button type="button" onclick="openShareModalForCurrentSong()" class="h-8 w-8 sm:w-auto sm:px-2.5 rounded-[8px] bg-[#141415] hover:bg-[#383b42] border border-[#2d2f33] text-[13px] font-semibold text-[#f0f2f5] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap" title="Bagikan Lagu Ini">
+                        <svg class="w-3.5 h-3.5 text-[#00b24b] flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+                        <span class="hidden 2xl:inline">Bagikan</span>
                     </button>
                 </div>
 
@@ -379,6 +415,9 @@
                             <svg class="w-4 h-4 text-red-500 group-hover:text-white fill-current flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="m10 15l5.19-3L10 9zm11.56-7.83c.13.47.22 1.1.28 1.9c.07.8.1 1.49.1 2.09L22 12c0 2.19-.16 3.8-.44 4.83c-.25.9-.83 1.48-1.73 1.73c-.47.13-1.33.22-2.65.28c-1.3.07-2.49.1-3.59.1L12 19c-4.19 0-6.8-.16-7.83-.44c-.9-.25-1.48-.83-1.73-1.73c-.13-.47-.22-1.1-.28-1.9c-.07-.8-.1-1.49-.1-2.09L2 12c0-2.19.16-3.8.44-4.83c.25-.9.83-1.48 1.73-1.73c.47-.13 1.33-.22 2.65-.28c1.3-.07 2.49-.1 3.59-.1L12 5c4.19 0 6.8.16 7.83.44c.9.25 1.48.83 1.73 1.73"/></svg>
                             <span>Video MV</span>
                         </button>
+                        <button type="button" onclick="openShareModalForCurrentSong()" class="h-9 w-9 rounded-[10px] bg-[#2e3035] hover:bg-[#383b42] text-[#f0f2f5] border border-[#2d2f33] transition-colors inline-flex items-center justify-center flex-shrink-0" title="Bagikan Lagu Ini">
+                            <svg class="w-4 h-4 text-[#00b24b]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+                        </button>
                     </div>
                 </div>
 
@@ -447,6 +486,9 @@
                         <button onclick="openVideoModalForCurrentSong()" class="h-9 px-3 rounded-[10px] bg-[#2e3035] hover:bg-red-600 text-[#f0f2f5] hover:text-white text-[13px] font-semibold border border-[#2d2f33] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap group" title="Tonton Video Musik (MV)">
                             <svg class="w-4 h-4 text-red-500 group-hover:text-white fill-current flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="m10 15l5.19-3L10 9zm11.56-7.83c.13.47.22 1.1.28 1.9c.07.8.1 1.49.1 2.09L22 12c0 2.19-.16 3.8-.44 4.83c-.25.9-.83 1.48-1.73 1.73c-.47.13-1.33.22-2.65.28c-1.3.07-2.49.1-3.59.1L12 19c-4.19 0-6.8-.16-7.83-.44c-.9-.25-1.48-.83-1.73-1.73c-.13-.47-.22-1.1-.28-1.9c-.07-.8-.1-1.49-.1-2.09L2 12c0-2.19.16-3.8.44-4.83c.25-.9.83-1.48 1.73-1.73c.47-.13 1.33-.22 2.65-.28c1.3-.07 2.49-.1 3.59-.1L12 5c4.19 0 6.8.16 7.83.44c.9.25 1.48.83 1.73 1.73"/></svg>
                             <span>Video MV</span>
+                        </button>
+                        <button type="button" onclick="openShareModalForCurrentSong()" class="h-9 w-9 rounded-[10px] bg-[#2e3035] hover:bg-[#383b42] text-[#f0f2f5] border border-[#2d2f33] transition-colors inline-flex items-center justify-center flex-shrink-0" title="Bagikan Lagu Ini">
+                            <svg class="w-4 h-4 text-[#00b24b]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
                         </button>
                     </div>
                 </div>
@@ -575,6 +617,9 @@
                             <span>Tonton di YouTube</span>
                             <svg class="w-3.5 h-3.5 text-white ml-0.5 inline flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                         </a>
+                        <button type="button" onclick="openShareModalForCurrentSong()" class="h-9 w-9 rounded-[10px] bg-[#2e3035] hover:bg-[#383b42] text-[#f0f2f5] border border-[#2d2f33] transition-colors inline-flex items-center justify-center flex-shrink-0" title="Bagikan Lagu Ini">
+                            <svg class="w-4 h-4 text-[#00b24b]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+                        </button>
                     </div>
                 </div>
 
@@ -587,6 +632,110 @@
                     <span class="text-[#53575f] hidden sm:inline font-mono">YouTube Official</span>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Social Share Modal (Bagikan Lagu & Bagikan Website ke WhatsApp, Facebook, Instagram, X, & Copy Link) -->
+    <div id="shareModal" class="modal" style="z-index: 1150;">
+        <div class="ex-modal-card bg-[#2e3035] border border-[#2d2f33] rounded-[16px] max-w-lg w-full mx-4 p-6 relative overflow-y-auto max-h-[92vh]">
+            <!-- Header -->
+            <div class="flex justify-between items-center gap-3 mb-4 border-b border-[#2d2f33] pb-3.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-9 h-9 rounded-[10px] bg-[#141415] border border-[#2d2f33] flex items-center justify-center text-[#00b24b] flex-shrink-0">
+                        <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+                    </span>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h3 id="shareModalHeading" class="text-[18px] font-extrabold text-[#f0f2f5] truncate">Bagikan ke Media Sosial</h3>
+                            <span id="shareModeBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#0075ff] text-white flex-shrink-0">Lagu</span>
+                        </div>
+                        <p class="text-[11px] font-semibold text-[#9aa1b1]">Kirim ke WhatsApp, Facebook, Instagram, X, atau salin tautan langsung</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeShareModal()" class="w-8 h-8 rounded-full bg-[#141415] hover:bg-[#383b42] text-[#9aa1b1] hover:text-white flex items-center justify-center border border-[#2d2f33] transition-colors text-sm flex-shrink-0" title="Tutup (Esc)">✕</button>
+            </div>
+
+            <!-- Mode Toggle Switcher (Bagikan Lagu vs Bagikan Website) -->
+            <div id="shareTargetTabs" class="mb-4 bg-[#141415] p-1 rounded-[10px] border border-[#2d2f33] flex items-center gap-1">
+                <button type="button" id="shareTabSongBtn" onclick="switchShareMode('song')" class="flex-1 py-1.5 px-3 rounded-[8px] text-[12px] font-semibold transition-colors bg-[#00b24b] text-white">
+                    Bagikan Lagu
+                </button>
+                <button type="button" id="shareTabWebBtn" onclick="switchShareMode('web')" class="flex-1 py-1.5 px-3 rounded-[8px] text-[12px] font-semibold transition-colors text-[#9aa1b1] hover:text-[#f0f2f5]">
+                    Bagikan Website
+                </button>
+            </div>
+
+            <!-- Preview Card -->
+            <div class="bg-[#141415] rounded-[14px] p-3.5 border border-[#2d2f33] flex items-center gap-3.5 mb-5">
+                <div class="w-14 h-14 rounded-[10px] overflow-hidden bg-[#222428] border border-[#2d2f33] flex-shrink-0 flex items-center justify-center">
+                    <img id="sharePreviewImage" src="{{ asset('image/queen1.jpg') }}" alt="Preview" class="w-full h-full object-cover">
+                    <div id="sharePreviewBrandIcon" class="hidden w-full h-full items-center justify-center bg-[#141415]">
+                        <svg class="h-8 w-8 text-[#00b24b]" viewBox="0 0 24 24" fill="currentColor">
+                            <rect x="3" y="8" width="4" height="8" rx="1" class="opacity-70"></rect>
+                            <rect x="9" y="4" width="6" height="16" rx="2"></rect>
+                            <rect x="17" y="8" width="4" height="8" rx="1" class="opacity-70"></rect>
+                        </svg>
+                    </div>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <h4 id="sharePreviewTitle" class="text-[14px] font-extrabold text-[#f0f2f5] truncate">Minima Interactive Audio</h4>
+                    <p id="sharePreviewSubtitle" class="text-[12px] font-semibold text-[#00b24b] truncate mt-0.5">Platform Jelajah Musik Interaktif</p>
+                    <p id="shareCaptionPreview" class="text-[11px] font-medium text-[#9aa1b1] line-clamp-2 mt-1 leading-relaxed"></p>
+                </div>
+            </div>
+
+            <!-- Social Platforms Grid: WhatsApp, Facebook, Instagram, X -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
+                <!-- WhatsApp -->
+                <button type="button" onclick="shareToPlatform('whatsapp')" class="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-[12px] bg-[#141415] hover:bg-[#16291e] border border-[#2d2f33] hover:border-[#25D366]/60 transition-all group">
+                    <span class="w-9 h-9 rounded-full bg-[#25D366]/15 text-[#25D366] flex items-center justify-center group-hover:scale-110 transition-transform">
+                        <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91c0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2m5.79 14.12c-.24.68-1.41 1.3-1.95 1.38c-.5.08-1.14.11-1.84-.12c-.43-.14-.98-.32-1.69-.63c-2.97-1.28-4.91-4.27-5.06-4.47c-.15-.2-1.21-1.61-1.21-3.07s.77-2.18 1.04-2.48c.27-.3.59-.37.79-.37h.57c.18 0 .43-.07.67.51c.24.6.83 2.04.9 2.19c.07.15.12.32.02.52c-.1.2-.15.32-.3.5c-.15.17-.31.39-.44.52c-.15.15-.3.31-.13.61c.17.3.77 1.27 1.65 2.05c1.14 1.01 2.09 1.33 2.39 1.48c.3.15.47.12.64-.08c.18-.2.74-.86.94-1.16c.2-.3.4-.25.67-.15c.27.1 1.73.82 2.03.97c.3.15.5.22.57.34c.07.13.07.72-.17 1.4"/></svg>
+                    </span>
+                    <span class="text-[12px] font-semibold text-[#f0f2f5]">WhatsApp</span>
+                </button>
+
+                <!-- Facebook -->
+                <button type="button" onclick="shareToPlatform('facebook')" class="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-[12px] bg-[#141415] hover:bg-[#162033] border border-[#2d2f33] hover:border-[#1877F2]/60 transition-all group">
+                    <span class="w-9 h-9 rounded-full bg-[#1877F2]/15 text-[#1877F2] flex items-center justify-center group-hover:scale-110 transition-transform">
+                        <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.84 3.44 8.87 8 9.8V15H8v-3h2V9.5C10 7.57 11.57 6 13.5 6H16v3h-2c-.55 0-1 .45-1 1v2h3v3h-3v6.95c5.05-.5 9-4.76 9-9.95z"/></svg>
+                    </span>
+                    <span class="text-[12px] font-semibold text-[#f0f2f5]">Facebook</span>
+                </button>
+
+                <!-- Instagram -->
+                <button type="button" onclick="shareToPlatform('instagram')" class="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-[12px] bg-[#141415] hover:bg-[#2a1724] border border-[#2d2f33] hover:border-[#E4405F]/60 transition-all group" title="Salin tautan & caption lalu buka Instagram">
+                    <span class="w-9 h-9 rounded-full bg-[#E4405F]/15 text-[#E4405F] flex items-center justify-center group-hover:scale-110 transition-transform">
+                        <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8A1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5a5 5 0 0 1-5 5a5 5 0 0 1-5-5a5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3a3 3 0 0 0 3 3a3 3 0 0 0 3-3a3 3 0 0 0-3-3z"/></svg>
+                    </span>
+                    <span class="text-[12px] font-semibold text-[#f0f2f5]">Instagram</span>
+                </button>
+
+                <!-- X (Twitter) -->
+                <button type="button" onclick="shareToPlatform('x')" class="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-[12px] bg-[#141415] hover:bg-[#23252a] border border-[#2d2f33] hover:border-white/40 transition-all group">
+                    <span class="w-9 h-9 rounded-full bg-white/10 text-[#f0f2f5] flex items-center justify-center group-hover:scale-110 transition-transform">
+                        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26l8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+                    </span>
+                    <span class="text-[12px] font-semibold text-[#f0f2f5]">X (Twitter)</span>
+                </button>
+            </div>
+
+            <!-- Copy Link Bar -->
+            <div class="bg-[#141415] p-2 rounded-[12px] border border-[#2d2f33] flex items-center gap-2">
+                <input id="shareUrlInput" type="text" readonly onclick="this.select()" value="" class="flex-1 bg-transparent text-[12px] font-mono font-semibold text-[#9aa1b1] px-2 py-1 focus:outline-none truncate">
+                <button type="button" id="shareCopyBtn" onclick="copyShareLink()" class="px-3.5 py-2 rounded-[8px] bg-[#00b24b] hover:bg-[#00c853] text-white text-[12px] font-semibold transition-colors inline-flex items-center gap-1.5 flex-shrink-0 whitespace-nowrap">
+                    <svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                    <span id="shareCopyBtnText">Salin Link</span>
+                </button>
+            </div>
+
+            <!-- Inline Feedback Status (e.g. Copy sukses / Instagram guide) -->
+            <div id="shareFeedbackBanner" class="hidden mt-3 px-3 py-2 rounded-[10px] bg-[#071f12] border border-[#00b24b]/50 text-[#33d17a] text-[12px] font-semibold items-center gap-2"></div>
+
+            <!-- Optional Native System Share (Muncul di browser/HP yang mendukung Web Share API) -->
+            <button type="button" id="shareNativeSystemBtn" onclick="triggerNativeWebShare()" class="hidden w-full mt-3 py-2 px-3 rounded-[10px] bg-[#141415] hover:bg-[#383b42] border border-[#2d2f33] text-[#f0f2f5] text-[12px] font-semibold items-center justify-center gap-2 transition-colors">
+                <svg class="w-4 h-4 text-[#0075ff]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/></svg>
+                <span>Bagikan Lewat Menu Perangkat (HP / OS Share)</span>
+            </button>
         </div>
     </div>
 
@@ -861,6 +1010,7 @@
     <!-- Scripts (Vendor lokal agar cepat meski sinyal WiFi lambat, dengan fallback CDN otomatis) -->
     <script>
         window.currentUser = @json(Auth::user());
+        window.sharedSongIdOnLoad = {{ isset($sharedSong) && $sharedSong ? (int) $sharedSong->id : 'null' }};
     </script>
     <script src="{{ asset('vendor/three.min.js') }}" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'"></script>
     <script src="{{ asset('vendor/GLTFLoader.js') }}"></script>

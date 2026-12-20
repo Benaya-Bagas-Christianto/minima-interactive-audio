@@ -97,6 +97,13 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
         loadPlaylists();
     }
+
+    // Jika dibuka melalui tautan berbagi lagu (?song={id}), otomatis buka modal detail lagu terkait
+    if (window.sharedSongIdOnLoad && window.songDataCache && window.songDataCache[window.sharedSongIdOnLoad]) {
+        setTimeout(() => {
+            openMusicModal(window.sharedSongIdOnLoad);
+        }, 120);
+    }
 });
 
 /* ==================== MODAL SCROLL LOCK & BACKDROP ==================== */
@@ -124,6 +131,7 @@ function initModalBackdropEvents() {
                 else if (modal.id === 'vinylModal') closeVinylModal();
                 else if (modal.id === 'lyricsModal') closeLyricsModal();
                 else if (modal.id === 'videoModal') closeVideoModal();
+                else if (modal.id === 'shareModal') closeShareModal();
                 else {
                     if (modal.classList.contains('modal-closing')) return;
                     modal.classList.add('modal-closing');
@@ -139,12 +147,18 @@ function initModalBackdropEvents() {
     // Tutup modal jika menekan tombol Escape dengan animasi penutup halus
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+            const shareM = document.getElementById('shareModal');
+            if (isModalTrulyOpen(shareM)) {
+                closeShareModal();
+                return;
+            }
             const activeModals = document.querySelectorAll('.modal.active');
             activeModals.forEach(m => {
                 if (m.id === 'musicModal') closeMusicModal();
                 else if (m.id === 'vinylModal') closeVinylModal();
                 else if (m.id === 'lyricsModal') closeLyricsModal();
                 else if (m.id === 'videoModal') closeVideoModal();
+                else if (m.id === 'shareModal') closeShareModal();
                 else {
                     if (m.classList.contains('modal-closing')) return;
                     m.classList.add('modal-closing');
@@ -2453,6 +2467,41 @@ function openVisualizer3DWithSong(title, artist, cover, id, audioUrl, videoId) {
     switch3DSceneMode('visualizer');
 }
 
+function launchAboutInteractiveDemo(mode = 'vinyl') {
+    const queueList = (typeof currentSongQueue !== 'undefined' && Array.isArray(currentSongQueue) && currentSongQueue.length > 0)
+        ? currentSongQueue
+        : ((Array.isArray(window.initialQueue) && window.initialQueue.length > 0) ? window.initialQueue : []);
+    const first = queueList[0] || null;
+    const song = currentSong || (first ? {
+        id: first.id,
+        title: first.title,
+        artist: first.artist,
+        cover: normalizeImageUrl(first.image || '/image/queen1.jpg'),
+        audioUrl: first.audio_url || `/api/musics/${first.id}/stream`,
+        videoId: first.video_id || 'fJ9rUzIMcZQ',
+    } : {
+        id: 1,
+        title: 'Bohemian Rhapsody',
+        artist: 'Queen',
+        cover: '/image/queen1.jpg',
+        audioUrl: '/audio/1.mp3',
+        videoId: 'fJ9rUzIMcZQ',
+    });
+
+    if (mode === 'audio') {
+        playSong(song.id, song.title, song.artist, song.cover, song.audioUrl, song.videoId);
+    } else if (mode === 'vinyl') {
+        openVinylWithSong(song.title, song.artist, song.cover, song.id, song.audioUrl, song.videoId);
+        switch3DSceneMode('vinyl');
+    } else if (mode === 'visualizer') {
+        openVisualizer3DWithSong(song.title, song.artist, song.cover, song.id, song.audioUrl, song.videoId);
+    } else if (mode === 'lyrics') {
+        openLyricsWithSong(song.title, song.artist, song.cover, song.id, song.audioUrl, song.videoId);
+    } else if (mode === 'video') {
+        openVideoModal(song.id, song.title, song.artist, song.videoId, song.cover);
+    }
+}
+
 /* ==================== 3.5 LIVE SYNCED LYRICS MODAL (SPOTIFY / YT MUSIC STYLE) ==================== */
 window.lyricsCache = window.lyricsCache || {};
 let currentLyricsLines = [];
@@ -3010,9 +3059,14 @@ function fetchMusics(page = 1, smoothScroll = false) {
                             <h3 class="font-semibold text-[#f0f2f5] text-[16px] leading-[1.3] truncate cursor-pointer hover:text-[#00b24b] transition-colors" onclick="openMusicModal(${song.id})">${song.title}</h3>
                             <p class="text-[12px] font-semibold text-[#9aa1b1] leading-[1.3] truncate mt-1">${song.artist} • ${song.genre}</p>
                         </div>
-                        <div class="mt-3 pt-2.5 border-t border-[#2d2f33] flex items-center justify-between text-[12px] font-semibold text-[#9aa1b1]">
+                        <div class="mt-3 pt-2.5 border-t border-[#2d2f33] flex items-center justify-between gap-2 text-[12px] font-semibold text-[#9aa1b1]">
                             <span>${song.year}</span>
-                            <button onclick="openMusicModal(${song.id})" class="text-[#0075ff] hover:underline font-semibold">Detail & Analisis →</button>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="event.stopPropagation(); openShareModal('song', ${song.id})" class="text-[#9aa1b1] hover:text-[#00b24b] transition-colors p-0.5" title="Bagikan Lagu Ini">
+                                    <svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+                                </button>
+                                <button onclick="openMusicModal(${song.id})" class="text-[#0075ff] hover:underline font-semibold">Detail & Analisis →</button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -3513,6 +3567,11 @@ function renderModalSongData(song) {
             const finalImg = rawImg.startsWith('http') || rawImg.startsWith('/') ? rawImg : '/' + rawImg;
             openVideoModal(song.id, song.title, song.artist, song.video_id, finalImg);
         };
+    }
+
+    const btnShare = document.getElementById('modalShareSongBtn');
+    if (btnShare) {
+        btnShare.onclick = () => openShareModal('song', song);
     }
 
     // Reset Review input form
@@ -6095,3 +6154,306 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 });
+
+/* ==================== SOCIAL MEDIA SHARE SYSTEM (WHATSAPP, FACEBOOK, INSTAGRAM, X, COPY LINK) ==================== */
+let currentShareMode = 'web';
+let currentShareSong = null;
+let shareCopyResetTimer = null;
+
+function resolveSongForShare(songOrId) {
+    if (songOrId && typeof songOrId === 'object' && songOrId.id) {
+        return (window.songDataCache && window.songDataCache[songOrId.id]) || songOrId;
+    }
+    if (songOrId !== null && songOrId !== undefined && !Number.isNaN(Number(songOrId))) {
+        const sid = Number(songOrId);
+        if (window.songDataCache && window.songDataCache[sid]) {
+            return window.songDataCache[sid];
+        }
+        if (currentSong && Number(currentSong.id) === sid) return currentSong;
+        if (currentDetailSong && Number(currentDetailSong.id) === sid) return currentDetailSong;
+    }
+    if (currentDetailSong && currentDetailSong.id) return currentDetailSong;
+    if (currentSong && currentSong.id) {
+        return (window.songDataCache && window.songDataCache[currentSong.id]) || currentSong;
+    }
+    return null;
+}
+
+function buildSharePayload(mode, songObj = null) {
+    const origin = window.location.origin;
+    if (mode === 'song' && songObj && songObj.id) {
+        const songUrl = `${origin}/?song=${songObj.id}`;
+        const rawCover = songObj.image || songObj.cover || 'image/queen1.jpg';
+        const coverUrl = normalizeImageUrl(rawCover);
+        const yearGenre = [songObj.genre, songObj.year].filter(Boolean).join(' • ');
+        return {
+            mode: 'song',
+            title: `${songObj.title || 'Lagu'} — ${songObj.artist || 'Artis'}`,
+            subtitle: yearGenre ? `${yearGenre} • ★ ${songObj.rating || '5.0'}` : 'Minima Interactive Audio',
+            caption: `Dengarkan "${songObj.title}" oleh ${songObj.artist} di Minima Interactive Audio (Piringan 3D Vinyl, 3D Visualizer FFT & Lirik Live-Synced)!`,
+            url: songUrl,
+            imageUrl: coverUrl
+        };
+    }
+
+    return {
+        mode: 'web',
+        title: 'Minima Interactive Audio',
+        subtitle: 'Platform Jelajah Musik Interaktif & Objek 3D',
+        caption: 'Jelajahi 200+ musik lintas era dengan Piringan 3D Vinyl Blender, 3D Audio Visualizer FFT, Live-Synced Lyrics & Video MV di Minima Interactive Audio!',
+        url: `${origin}/`,
+        imageUrl: null
+    };
+}
+
+function renderShareModalUI(mode) {
+    const hasSong = Boolean(currentShareSong && currentShareSong.id);
+    currentShareMode = (mode === 'song' && hasSong) ? 'song' : 'web';
+
+    const payload = buildSharePayload(currentShareMode, currentShareSong);
+    const badgeEl = document.getElementById('shareModeBadge');
+    const headingEl = document.getElementById('shareModalHeading');
+    const songTabBtn = document.getElementById('shareTabSongBtn');
+    const webTabBtn = document.getElementById('shareTabWebBtn');
+    const previewImg = document.getElementById('sharePreviewImage');
+    const brandIcon = document.getElementById('sharePreviewBrandIcon');
+    const titleEl = document.getElementById('sharePreviewTitle');
+    const subtitleEl = document.getElementById('sharePreviewSubtitle');
+    const captionEl = document.getElementById('shareCaptionPreview');
+    const urlInput = document.getElementById('shareUrlInput');
+    const banner = document.getElementById('shareFeedbackBanner');
+    const copyBtnText = document.getElementById('shareCopyBtnText');
+    const nativeBtn = document.getElementById('shareNativeSystemBtn');
+
+    if (headingEl) {
+        headingEl.textContent = currentShareMode === 'song' ? 'Bagikan Lagu Ini' : 'Bagikan Website Minima';
+    }
+    if (badgeEl) {
+        badgeEl.textContent = currentShareMode === 'song' ? 'Lagu' : 'Website';
+        badgeEl.className = currentShareMode === 'song'
+            ? 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#0075ff] text-white flex-shrink-0'
+            : 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#00b24b] text-white flex-shrink-0';
+    }
+
+    if (songTabBtn) {
+        if (!hasSong) {
+            songTabBtn.classList.add('hidden');
+        } else {
+            songTabBtn.classList.remove('hidden');
+            songTabBtn.className = currentShareMode === 'song'
+                ? 'flex-1 py-1.5 px-3 rounded-[8px] text-[12px] font-semibold transition-colors bg-[#00b24b] text-white'
+                : 'flex-1 py-1.5 px-3 rounded-[8px] text-[12px] font-semibold transition-colors text-[#9aa1b1] hover:text-[#f0f2f5]';
+        }
+    }
+    if (webTabBtn) {
+        webTabBtn.className = currentShareMode === 'web'
+            ? 'flex-1 py-1.5 px-3 rounded-[8px] text-[12px] font-semibold transition-colors bg-[#00b24b] text-white'
+            : 'flex-1 py-1.5 px-3 rounded-[8px] text-[12px] font-semibold transition-colors text-[#9aa1b1] hover:text-[#f0f2f5]';
+    }
+
+    if (payload.imageUrl) {
+        if (previewImg) {
+            previewImg.src = payload.imageUrl;
+            previewImg.classList.remove('hidden');
+        }
+        if (brandIcon) {
+            brandIcon.classList.add('hidden');
+            brandIcon.classList.remove('flex');
+        }
+    } else {
+        if (previewImg) previewImg.classList.add('hidden');
+        if (brandIcon) {
+            brandIcon.classList.remove('hidden');
+            brandIcon.classList.add('flex');
+        }
+    }
+
+    if (titleEl) titleEl.textContent = payload.title;
+    if (subtitleEl) subtitleEl.textContent = payload.subtitle;
+    if (captionEl) captionEl.textContent = payload.caption;
+    if (urlInput) urlInput.value = payload.url;
+    if (copyBtnText) copyBtnText.textContent = 'Salin Link';
+    if (banner) {
+        banner.classList.add('hidden');
+        banner.classList.remove('flex');
+        banner.textContent = '';
+    }
+
+    if (nativeBtn) {
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+            nativeBtn.classList.remove('hidden');
+            nativeBtn.classList.add('flex');
+        } else {
+            nativeBtn.classList.add('hidden');
+            nativeBtn.classList.remove('flex');
+        }
+    }
+}
+
+function openShareModal(mode = 'web', songOrId = null) {
+    const modal = document.getElementById('shareModal');
+    if (!modal) return;
+
+    const resolved = songOrId !== null ? resolveSongForShare(songOrId) : resolveSongForShare(null);
+    currentShareSong = resolved;
+
+    const targetMode = (mode === 'song' && resolved && resolved.id) ? 'song' : 'web';
+    renderShareModalUI(targetMode);
+
+    modal.classList.remove('modal-closing');
+    modal.classList.add('active');
+    lockBodyScroll();
+}
+
+function openShareModalForCurrentSong() {
+    const active = currentSong && currentSong.id
+        ? resolveSongForShare(currentSong.id)
+        : resolveSongForShare(null);
+    if (active && active.id) {
+        openShareModal('song', active);
+    } else {
+        openShareModal('web', null);
+    }
+}
+
+function switchShareMode(mode) {
+    renderShareModalUI(mode);
+}
+
+function closeShareModal() {
+    const modal = document.getElementById('shareModal');
+    if (!isModalTrulyOpen(modal)) return;
+
+    modal.classList.add('modal-closing');
+    setTimeout(() => {
+        modal.classList.remove('active', 'modal-closing');
+        unlockBodyScroll();
+    }, 200);
+}
+
+function showShareInlineFeedback(message) {
+    const banner = document.getElementById('shareFeedbackBanner');
+    if (!banner) return;
+    banner.innerHTML = `<svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg><span>${escapeHtml(message)}</span>`;
+    banner.classList.remove('hidden');
+    banner.classList.add('flex');
+}
+
+async function copyTextReliable(text) {
+    if (!text) return false;
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            return true;
+        }
+    } catch (e) {
+        // Fallback ke execCommand di bawah
+    }
+    try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        ta.style.pointerEvents = 'none';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return Boolean(copied);
+    } catch (err) {
+        return false;
+    }
+}
+
+function executeSocialPlatformShare(platform, payload, useInlineBanner = true) {
+    const fullText = `${payload.caption}\n${payload.url}`;
+    const encUrl = encodeURIComponent(payload.url);
+    const encCaption = encodeURIComponent(payload.caption);
+
+    if (platform === 'whatsapp') {
+        const waUrl = `https://wa.me/?text=${encodeURIComponent(payload.caption + ' ' + payload.url)}`;
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
+        return;
+    }
+    if (platform === 'facebook') {
+        const fbUrl = `https://www.facebook.com/sharer/sharer.php?u=${encUrl}&quote=${encCaption}`;
+        window.open(fbUrl, '_blank', 'noopener,noreferrer');
+        return;
+    }
+    if (platform === 'x') {
+        const xUrl = `https://twitter.com/intent/tweet?text=${encCaption}&url=${encUrl}`;
+        window.open(xUrl, '_blank', 'noopener,noreferrer');
+        return;
+    }
+    if (platform === 'instagram') {
+        copyTextReliable(fullText).then(() => {
+            const msg = 'Tautan & caption disalin! Silakan tempelkan (Paste) di Instagram Story Link, Bio, atau DM Anda.';
+            if (useInlineBanner) {
+                showShareInlineFeedback(msg);
+            } else {
+                showToast(msg, 'info');
+            }
+        });
+        window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer');
+        return;
+    }
+    if (platform === 'copy') {
+        copyTextReliable(payload.url).then((ok) => {
+            if (useInlineBanner) {
+                showShareInlineFeedback(ok ? 'Tautan berhasil disalin ke clipboard!' : 'Silakan salin tautan secara manual dari kotak di atas.');
+            } else {
+                showToast(ok ? 'Tautan website Minima berhasil disalin ke clipboard!' : 'Gagal menyalin tautan.', ok ? 'success' : 'error');
+            }
+        });
+    }
+}
+
+function shareToPlatform(platform) {
+    const payload = buildSharePayload(currentShareMode, currentShareSong);
+    executeSocialPlatformShare(platform, payload, true);
+}
+
+function quickShareWebsite(platform) {
+    const payload = buildSharePayload('web', null);
+    executeSocialPlatformShare(platform, payload, false);
+}
+
+async function copyShareLink() {
+    const payload = buildSharePayload(currentShareMode, currentShareSong);
+    const ok = await copyTextReliable(payload.url);
+    const btnText = document.getElementById('shareCopyBtnText');
+
+    if (ok) {
+        if (btnText) btnText.textContent = 'Tersalin!';
+        showShareInlineFeedback('Tautan berhasil disalin ke clipboard!');
+        if (shareCopyResetTimer) clearTimeout(shareCopyResetTimer);
+        shareCopyResetTimer = setTimeout(() => {
+            if (btnText) btnText.textContent = 'Salin Link';
+        }, 2200);
+    } else {
+        const input = document.getElementById('shareUrlInput');
+        if (input) {
+            input.focus();
+            input.select();
+        }
+        showShareInlineFeedback('Tekan Ctrl+C untuk menyalin tautan yang sudah terpilih.');
+    }
+}
+
+async function triggerNativeWebShare() {
+    if (!navigator.share) return;
+    const payload = buildSharePayload(currentShareMode, currentShareSong);
+    try {
+        await navigator.share({
+            title: payload.title,
+            text: payload.caption,
+            url: payload.url
+        });
+    } catch (err) {
+        if (err && err.name !== 'AbortError') {
+            console.warn('Web Share API error:', err);
+        }
+    }
+}

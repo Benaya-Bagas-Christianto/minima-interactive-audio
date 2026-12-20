@@ -52,6 +52,9 @@ class MusicController extends Controller
         // Daftar Genre unik
         $genres = Music::select('genre')->distinct()->pluck('genre');
 
+        // Jumlah profil musisi terkurasi pada tabel artists
+        $artistsCount = Artist::count();
+
         // Playlist awal sesuai sesi pengguna (agar tab Playlist & dropdown modal langsung siap 0ms tanpa request tambahan)
         $playlistQuery = Playlist::withCount('musics');
         if (Auth::check()) {
@@ -65,7 +68,16 @@ class MusicController extends Controller
         }
         $playlists = $playlistQuery->latest()->get();
 
-        return view('music.index', compact('recommended', 'trending', 'genres', 'playlists', 'allMusics'));
+        // Support deep-link ?song={id} untuk pratinjau Open Graph & auto-open modal lagu saat tautan dibuka
+        $sharedSong = null;
+        if ($request->filled('song') && is_numeric($request->query('song'))) {
+            $sharedSong = Music::select(
+                'id', 'title', 'artist', 'album', 'year', 'genre',
+                'duration', 'rating', 'description', 'image'
+            )->find((int) $request->query('song'));
+        }
+
+        return view('music.index', compact('recommended', 'trending', 'genres', 'playlists', 'allMusics', 'sharedSong', 'artistsCount'));
     }
 
     /**
