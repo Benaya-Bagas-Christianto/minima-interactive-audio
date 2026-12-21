@@ -243,6 +243,27 @@ function showSection(sectionId, clickedBtn) {
         updateNavSlider(clickedBtn);
     }
 
+    // Sinkronkan tab aktif pada Mobile Bottom Navigation Bar (< 768px)
+    const mobileTarget = (sectionId === 'playlist-view') ? 'playlists' : (sectionId === 'reviews' ? 'about' : sectionId);
+    document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.section === mobileTarget);
+    });
+    if (document.body.classList.contains('mobile-search-open')) {
+        closeMobileSearch();
+    }
+    const mobileTitleEl = document.getElementById('mobileScreenTitle');
+    if (mobileTitleEl) {
+        const titleMap = {
+            home: 'Minima',
+            discover: 'Telusuri',
+            playlists: 'Playlist',
+            'playlist-view': 'Playlist',
+            about: 'Tentang',
+            reviews: 'Ulasan'
+        };
+        mobileTitleEl.textContent = titleMap[sectionId] || 'Minima';
+    }
+
     triggerSectionLazyLoad(sectionId);
 
     // Jika sudah di section yang sama, cukup scroll ke atas dengan mulus
@@ -258,6 +279,11 @@ function showSection(sectionId, clickedBtn) {
     }
 
     if (current) {
+        current.classList.remove('section-touch-dragging');
+        current.style.transform = '';
+        current.style.opacity = '';
+        current.style.transition = '';
+
         // 1. Animasi keluar untuk section aktif (fade out halus + melayang naik sedikit)
         current.classList.add('section-exiting');
         current.classList.remove('active');
@@ -704,6 +730,7 @@ function syncCurrentSongMetadataUI(song, options = {}) {
         playerBar.classList.remove('translate-y-full', 'opacity-0', 'pointer-events-none');
         playerBar.classList.add('translate-y-0', 'opacity-100');
     }
+    document.body.classList.add('mobile-player-active');
 
     const pTitle = document.getElementById('playerTitle');
     const pArtist = document.getElementById('playerArtist');
@@ -1080,6 +1107,7 @@ function closeAudioPlayer() {
         playerBar.classList.remove('translate-y-0', 'opacity-100');
         playerBar.classList.add('translate-y-full', 'opacity-0', 'pointer-events-none');
     }
+    document.body.classList.remove('mobile-player-active');
 
     // 7. Bersihkan data lagu yang sedang diputar
     activeVideoSong = null;
@@ -2370,7 +2398,10 @@ function onWindowResize() {
     if (!container || !threeCamera || !threeRenderer) return;
     const width = container.clientWidth;
     const height = container.clientHeight;
-    threeCamera.aspect = width / height;
+    if (!width || !height) return;
+    const aspect = width / height;
+    threeCamera.fov = aspect < 1.35 ? 50 : 42;
+    threeCamera.aspect = aspect;
     threeCamera.updateProjectionMatrix();
     threeRenderer.setSize(width, height);
 }
@@ -2429,6 +2460,7 @@ function openVinylModal() {
     }
 
     setTimeout(onWindowResize, 50);
+    setTimeout(onWindowResize, 280);
 }
 
 function closeVinylModal() {
@@ -3031,12 +3063,12 @@ function fetchMusics(page = 1, smoothScroll = false) {
             }
 
             grid.innerHTML = songs.map((song, idx) => `
-                <div class="game-tile song-card-animated bg-[#2e3035] rounded-[16px] border border-[#2d2f33] overflow-hidden transition-colors duration-200 group flex flex-col justify-between" style="animation-delay: ${Math.min(idx * 22, 260)}ms;">
+                <div class="discover-song-card game-tile song-card-animated bg-[#2e3035] rounded-[16px] border border-[#2d2f33] overflow-hidden transition-colors duration-200 group flex flex-col justify-between" style="animation-delay: ${Math.min(idx * 22, 260)}ms;">
                     <!-- Top: Full-Bleed Square Artwork inside 16px rounded corners (design.md game-tile) -->
-                    <div class="relative w-full aspect-square bg-[#222428] overflow-hidden cursor-pointer" onclick="openMusicModal(${song.id})">
+                    <div class="discover-art relative w-full aspect-square bg-[#222428] overflow-hidden cursor-pointer" onclick="openMusicModal(${song.id})">
                         <img src="${song.image ? '/' + song.image : '/image/queen1.jpg'}" alt="${song.title}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
-                        <!-- Overlay Play, 3D, Live Lyrics & Video MV Buttons -->
-                        <div class="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                        <!-- Desktop Hover Overlay Play, 3D, Live Lyrics & Video MV Buttons -->
+                        <div class="hidden md:flex absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 transition-opacity items-center justify-center gap-2">
                             <button onclick="event.stopPropagation(); playSong(${song.id}, '${escapeQuote(song.title)}', '${escapeQuote(song.artist)}', '/${song.image || 'image/queen1.jpg'}', '${song.audio_url || ''}', '${song.video_id || ''}')" class="w-11 h-11 p-0 leading-none bg-[#00b24b] hover:bg-[#00c853] text-white rounded-full flex items-center justify-center font-bold transition-transform hover:scale-110" title="Putar Lagu">
                                 <svg class="w-5 h-5 fill-current block m-auto" viewBox="0 0 24 24"><path d="M7.5 5.5v13l10-6.5z"/></svg>
                             </button>
@@ -3050,24 +3082,41 @@ function fetchMusics(page = 1, smoothScroll = false) {
                                 <svg class="w-4 h-4 fill-current" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><title>youtube</title><path fill="currentColor" d="m10 15l5.19-3L10 9zm11.56-7.83c.13.47.22 1.1.28 1.9c.07.8.1 1.49.1 2.09L22 12c0 2.19-.16 3.8-.44 4.83c-.25.9-.83 1.48-1.73 1.73c-.47.13-1.33.22-2.65.28c-1.3.07-2.49.1-3.59.1L12 19c-4.19 0-6.8-.16-7.83-.44c-.9-.25-1.48-.83-1.73-1.73c-.13-.47-.22-1.1-.28-1.9c-.07-.8-.1-1.49-.1-2.09L2 12c0-2.19.16-3.8.44-4.83c.25-.9.83-1.48 1.73-1.73c.47-.13 1.33-.22 2.65-.28c1.3-.07 2.49-.1 3.59-.1L12 5c4.19 0 6.8.16 7.83.44c.9.25 1.48.83 1.73 1.73"/></svg>
                             </button>
                         </div>
-                        <span class="absolute top-2.5 right-2.5 bg-[#141415]/90 px-2 py-0.5 rounded-[4px] text-[12px] font-semibold text-yellow-400 border border-[#2d2f33]">★ ${song.rating}</span>
+                        <!-- Mobile Touch Floating Play Pill -->
+                        <button type="button" onclick="event.stopPropagation(); playSong(${song.id}, '${escapeQuote(song.title)}', '${escapeQuote(song.artist)}', '/${song.image || 'image/queen1.jpg'}', '${song.audio_url || ''}', '${song.video_id || ''}')" class="discover-touch-play md:hidden absolute bottom-2 right-2 w-9 h-9 rounded-full bg-[#00b24b] active:scale-95 text-white shadow-lg flex items-center justify-center z-10" title="Putar Lagu">
+                            <svg class="w-4 h-4 fill-current block m-auto" viewBox="0 0 24 24"><path d="M7.5 5.5v13l10-6.5z"/></svg>
+                        </button>
+                        <span class="discover-rating-badge absolute top-2 right-2 sm:top-2.5 sm:right-2.5 bg-[#141415]/90 px-1.5 sm:px-2 py-0.5 rounded-[4px] text-[11px] sm:text-[12px] font-semibold text-yellow-400 border border-[#2d2f33]">★ ${song.rating}</span>
                     </div>
 
-                    <!-- Bottom Metadata Interior (p-3.5) -->
-                    <div class="p-3.5 flex-1 flex flex-col justify-between">
+                    <!-- Bottom Metadata Interior (p-2.5 mobile / p-3.5 desktop) -->
+                    <div class="discover-meta p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between cursor-pointer md:cursor-default" onclick="if (window.innerWidth < 768) openMusicModal(${song.id})">
                         <div>
-                            <h3 class="font-semibold text-[#f0f2f5] text-[16px] leading-[1.3] truncate cursor-pointer hover:text-[#00b24b] transition-colors" onclick="openMusicModal(${song.id})">${song.title}</h3>
-                            <p class="text-[12px] font-semibold text-[#9aa1b1] leading-[1.3] truncate mt-1">${song.artist} • ${song.genre}</p>
+                            <h3 class="font-semibold text-[#f0f2f5] text-[14px] sm:text-[16px] leading-[1.3] truncate cursor-pointer hover:text-[#00b24b] transition-colors" onclick="event.stopPropagation(); openMusicModal(${song.id})">${song.title}</h3>
+                            <p class="text-[12px] font-medium md:font-semibold text-[#9aa1b1] leading-[1.35] truncate mt-0.5 sm:mt-1">${song.artist} • ${song.genre}<span class="md:hidden"> • ★ ${song.rating}</span></p>
                         </div>
-                        <div class="mt-3 pt-2.5 border-t border-[#2d2f33] flex items-center justify-between gap-2 text-[12px] font-semibold text-[#9aa1b1]">
+                        <div class="discover-web-footer mt-2 sm:mt-3 pt-2 sm:pt-2.5 border-t border-[#2d2f33] flex items-center justify-between gap-1.5 sm:gap-2 text-[11px] sm:text-[12px] font-semibold text-[#9aa1b1]">
                             <span>${song.year}</span>
-                            <div class="flex items-center gap-2">
+                            <div class="flex items-center gap-1.5 sm:gap-2">
                                 <button type="button" onclick="event.stopPropagation(); openShareModal('song', ${song.id})" class="text-[#9aa1b1] hover:text-[#00b24b] transition-colors p-0.5" title="Bagikan Lagu Ini">
                                     <svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
                                 </button>
-                                <button onclick="openMusicModal(${song.id})" class="text-[#0075ff] hover:underline font-semibold">Detail & Analisis →</button>
+                                <button onclick="openMusicModal(${song.id})" class="text-[#0075ff] hover:underline font-semibold">
+                                    <span class="sm:hidden">Detail →</span>
+                                    <span class="hidden sm:inline">Detail & Analisis →</span>
+                                </button>
                             </div>
                         </div>
+                    </div>
+
+                    <!-- Mobile Native Row Actions (< 768px only) -->
+                    <div class="discover-mobile-actions md:hidden flex items-center gap-1 flex-shrink-0">
+                        <button type="button" onclick="event.stopPropagation(); playSong(${song.id}, '${escapeQuote(song.title)}', '${escapeQuote(song.artist)}', '/${song.image || 'image/queen1.jpg'}', '${song.audio_url || ''}', '${song.video_id || ''}')" class="w-9 h-9 rounded-full bg-[#00b24b]/15 active:bg-[#00b24b] text-[#00b24b] active:text-white flex items-center justify-center transition-colors" title="Putar Lagu" aria-label="Putar Lagu">
+                            <svg class="w-4 h-4 fill-current translate-x-[1px]" viewBox="0 0 24 24"><path d="M7.5 5.5v13l10-6.5z"/></svg>
+                        </button>
+                        <button type="button" onclick="event.stopPropagation(); openMusicModal(${song.id})" class="w-8 h-8 rounded-full text-[#9aa1b1] active:bg-[#2e3035] flex items-center justify-center" title="Detail & Opsi" aria-label="Detail & Opsi">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+                        </button>
                     </div>
                 </div>
             `).join('');
@@ -3147,9 +3196,9 @@ function renderDiscoverPagination(data) {
                 <!-- Tombol Sebelumnya -->
                 <button onclick="fetchMusics(${cur - 1}, true)" 
                     ${prevDisabled ? 'disabled' : ''} 
-                    class="px-3 py-2 rounded-[10px] text-[13px] font-semibold flex items-center gap-1 transition-colors ${prevDisabled ? 'bg-[#2e3035]/40 text-[#53575f] border border-[#2d2f33] cursor-not-allowed opacity-50' : 'bg-[#2e3035] hover:bg-[#383b42] text-[#f0f2f5] border border-[#2d2f33] cursor-pointer'}">
+                    class="px-2.5 sm:px-3 py-2 rounded-[10px] text-[13px] font-semibold flex items-center gap-1 transition-colors ${prevDisabled ? 'bg-[#2e3035]/40 text-[#53575f] border border-[#2d2f33] cursor-not-allowed opacity-50' : 'bg-[#2e3035] hover:bg-[#383b42] text-[#f0f2f5] border border-[#2d2f33] cursor-pointer'}">
                     <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-                    <span>Sebelumnya</span>
+                    <span class="hidden sm:inline">Sebelumnya</span>
                 </button>
 
                 <!-- Angka Halaman -->
@@ -3160,8 +3209,8 @@ function renderDiscoverPagination(data) {
                 <!-- Tombol Selanjutnya -->
                 <button onclick="fetchMusics(${cur + 1}, true)" 
                     ${nextDisabled ? 'disabled' : ''} 
-                    class="px-3 py-2 rounded-[10px] text-[13px] font-semibold flex items-center gap-1 transition-colors ${nextDisabled ? 'bg-[#2e3035]/40 text-[#53575f] border border-[#2d2f33] cursor-not-allowed opacity-50' : 'bg-[#2e3035] hover:bg-[#383b42] text-[#f0f2f5] border border-[#2d2f33] cursor-pointer'}">
-                    <span>Selanjutnya</span>
+                    class="px-2.5 sm:px-3 py-2 rounded-[10px] text-[13px] font-semibold flex items-center gap-1 transition-colors ${nextDisabled ? 'bg-[#2e3035]/40 text-[#53575f] border border-[#2d2f33] cursor-not-allowed opacity-50' : 'bg-[#2e3035] hover:bg-[#383b42] text-[#f0f2f5] border border-[#2d2f33] cursor-pointer'}">
+                    <span class="hidden sm:inline">Selanjutnya</span>
                     <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
                 </button>
             </div>
@@ -3172,10 +3221,10 @@ function renderDiscoverPagination(data) {
 function setGenreFilter(genre, btn) {
     currentFilter.genre = genre;
     document.querySelectorAll('.genre-btn').forEach(b => {
-        b.className = 'genre-btn px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors bg-[#2e3035] text-[#f0f2f5] hover:bg-[#383b42] border border-[#2d2f33]';
+        b.className = 'genre-btn whitespace-nowrap flex-shrink-0 px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors bg-[#2e3035] text-[#f0f2f5] hover:bg-[#383b42] border border-[#2d2f33]';
     });
     if (btn) {
-        btn.className = 'genre-btn px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors bg-[#00b24b] text-white border border-[#00b24b]';
+        btn.className = 'genre-btn whitespace-nowrap flex-shrink-0 px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors bg-[#00b24b] text-white border border-[#00b24b]';
     }
     fetchMusics();
 }
@@ -3183,16 +3232,29 @@ function setGenreFilter(genre, btn) {
 function setDecadeFilter(decade, btn) {
     currentFilter.decade = decade;
     document.querySelectorAll('.decade-btn').forEach(b => {
-        b.className = 'decade-btn px-3 py-2 rounded-[8px] text-[13px] font-semibold transition-colors bg-[#2e3035] text-[#f0f2f5] hover:bg-[#383b42] border border-[#2d2f33]';
+        b.className = 'decade-btn whitespace-nowrap flex-shrink-0 px-3.5 py-1.5 sm:px-3 sm:py-2 rounded-full sm:rounded-[8px] text-[12px] sm:text-[13px] font-semibold transition-colors bg-[#2e3035] text-[#f0f2f5] hover:bg-[#383b42] border border-[#2d2f33]';
     });
     if (btn) {
-        btn.className = 'decade-btn px-3 py-2 rounded-[8px] text-[13px] font-semibold transition-colors bg-[#0075ff] text-white border border-[#0075ff]';
+        btn.className = 'decade-btn whitespace-nowrap flex-shrink-0 px-3.5 py-1.5 sm:px-3 sm:py-2 rounded-full sm:rounded-[8px] text-[12px] sm:text-[13px] font-semibold transition-colors bg-[#0075ff] text-white border border-[#0075ff]';
     }
     fetchMusics();
 }
 
-function triggerSearch() {
+function openMobileSearch() {
+    document.body.classList.add('mobile-search-open');
+    const input = document.getElementById('searchInput');
+    if (input) {
+        setTimeout(() => input.focus(), 40);
+    }
+}
+
+function closeMobileSearch() {
+    document.body.classList.remove('mobile-search-open');
     hideSearchSuggestions();
+}
+
+function triggerSearch() {
+    closeMobileSearch();
     const input = document.getElementById('searchInput');
     currentFilter.keyword = input ? input.value.trim() : '';
     showSection('discover', document.querySelectorAll('.nav-btn')[1]);
@@ -3276,9 +3338,13 @@ function initSearchAutocomplete() {
 
     // Tutup dropdown jika user klik di luar area search input
     document.addEventListener('click', (e) => {
-        if (wrapper && !wrapper.contains(e.target)) {
+        const openBtn = document.getElementById('mobileSearchOpenBtn');
+        if (wrapper && !wrapper.contains(e.target) && (!openBtn || !openBtn.contains(e.target))) {
             dropdown.classList.add('hidden');
             activeSuggestionIndex = -1;
+            if (document.body.classList.contains('mobile-search-open')) {
+                document.body.classList.remove('mobile-search-open');
+            }
         }
     });
 }
@@ -3926,28 +3992,32 @@ function renderPlaylistsGrid(playlists) {
     }
 
     grid.innerHTML = playlists.map(p => `
-        <div onclick="viewPlaylistDetail(${p.id})" class="game-tile bg-[#2e3035] rounded-[16px] border border-[#2d2f33] overflow-hidden transition-colors cursor-pointer group flex flex-col justify-between">
+        <div onclick="viewPlaylistDetail(${p.id})" class="playlist-lib-card game-tile bg-[#2e3035] rounded-[16px] border border-[#2d2f33] overflow-hidden transition-colors cursor-pointer group flex flex-col justify-between">
             <!-- Top: Full-Bleed Playlist Cover inside 16px rounded corners -->
-            <div class="relative w-full aspect-square bg-[#222428] overflow-hidden flex items-center justify-center text-4xl">
-                ${p.image ? `<img src="${getPlaylistImageSrc(p)}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">` : '<svg class="w-10 h-10 text-[#53575f]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/></svg>'}
-                <button type="button" onclick="event.stopPropagation(); triggerPlaylistImageUpload(${p.id})" title="Ganti & Crop Gambar Sampul Playlist" class="absolute bottom-2.5 left-2.5 z-10 w-9 h-9 rounded-[10px] bg-[#141415]/90 hover:bg-[#00b24b] text-[#00b24b] hover:text-white border border-[#2d2f33] flex items-center justify-center transition-colors">
+            <div class="playlist-lib-art relative w-full aspect-square bg-[#222428] overflow-hidden flex items-center justify-center text-4xl">
+                ${p.image ? `<img src="${getPlaylistImageSrc(p)}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">` : '<svg class="w-7 h-7 sm:w-10 sm:h-10 text-[#53575f]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/></svg>'}
+                <button type="button" onclick="event.stopPropagation(); triggerPlaylistImageUpload(${p.id})" title="Ganti & Crop Gambar Sampul Playlist" class="playlist-lib-camera absolute bottom-2.5 left-2.5 z-10 w-9 h-9 rounded-[10px] bg-[#141415]/90 hover:bg-[#00b24b] text-[#00b24b] hover:text-white border border-[#2d2f33] flex items-center justify-center transition-colors">
                     <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
                         <circle cx="12" cy="13" r="3"/>
                     </svg>
                 </button>
-                ${p.user_name ? `<span class="absolute top-2.5 right-2.5 bg-[#0075ff] px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-white truncate max-w-[75%]">Oleh: ${escapeHtml(p.user_name)}</span>` : ''}
+                ${p.user_name ? `<span class="playlist-lib-owner absolute top-2.5 right-2.5 bg-[#0075ff] px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-white truncate max-w-[75%]">Oleh: ${escapeHtml(p.user_name)}</span>` : ''}
             </div>
             <!-- Bottom Metadata Interior -->
-            <div class="p-3.5 flex-1 flex flex-col justify-between">
+            <div class="playlist-lib-meta p-3.5 flex-1 flex flex-col justify-between">
                 <div>
-                    <h3 class="font-semibold text-[#f0f2f5] text-[16px] leading-[1.3] truncate group-hover:text-[#00b24b] transition-colors">${escapeHtml(p.name)}</h3>
-                    <p class="text-[12px] font-semibold text-[#9aa1b1] mt-1 line-clamp-2">${escapeHtml(p.description || 'Tidak ada deskripsi.')}</p>
+                    <h3 class="font-semibold text-[#f0f2f5] text-[14px] sm:text-[16px] leading-[1.3] truncate group-hover:text-[#00b24b] transition-colors">${escapeHtml(p.name)}</h3>
+                    <p class="playlist-lib-desc text-[12px] font-semibold text-[#9aa1b1] mt-1 line-clamp-2">${escapeHtml(p.description || 'Tidak ada deskripsi.')}</p>
+                    <p class="playlist-lib-subcount md:hidden text-[12px] font-medium text-[#9aa1b1] truncate mt-0.5">${p.musics_count || 0} Lagu${p.user_name ? ' • ' + escapeHtml(p.user_name) : ''}</p>
                 </div>
-                <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-[#2d2f33]">
+                <div class="playlist-lib-footer flex items-center justify-between mt-3 pt-2.5 border-t border-[#2d2f33]">
                     <span class="text-[12px] text-[#00b24b] font-semibold">${p.musics_count || 0} Lagu</span>
                     <span class="text-[12px] text-[#0075ff] font-semibold truncate max-w-[130px]">Buka Playlist →</span>
                 </div>
+            </div>
+            <div class="playlist-lib-chevron md:hidden flex items-center justify-center text-[#53575f] pr-1 flex-shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 18 6-6-6-6"/></svg>
             </div>
         </div>
     `).join('');
@@ -5737,6 +5807,23 @@ function getUserInitials(name) {
         .toUpperCase() || 'U';
 }
 
+function confirmMobileLogout() {
+    if (!window.currentUser) {
+        openAuthModal('login');
+        return;
+    }
+    const displayName = window.currentUser.name || 'Pengguna';
+    const username = window.currentUser.username ? `@${window.currentUser.username}` : '';
+    showConfirmAlert({
+        title: `Akun ${displayName}`,
+        description: `${username ? username + ' — ' : ''}Apakah Anda ingin keluar dari akun ini?`,
+        confirmText: 'Ya, Keluar',
+        cancelText: 'Tetap Masuk',
+        variant: 'warning',
+        onConfirm: () => handleLogout()
+    });
+}
+
 function renderNavAuthState() {
     const container = document.getElementById('navAuthContainer');
     if (!container) return;
@@ -5745,11 +5832,14 @@ function renderNavAuthState() {
         const initials = getUserInitials(window.currentUser.name);
         const username = window.currentUser.username || 'member';
         container.innerHTML = `
-            <div class="flex items-center gap-2 bg-[#2e3035] border border-[#2d2f33] rounded-[12px] px-2.5 py-1.5">
+            <button type="button" onclick="confirmMobileLogout()" class="md:hidden w-8 h-8 rounded-full bg-[#00b24b] text-white font-extrabold text-xs flex items-center justify-center uppercase border border-[#00c853]/40 shadow-sm active:scale-95 transition-transform" title="${escapeHtml(window.currentUser.name)} (@${escapeHtml(username)})" aria-label="Akun ${escapeHtml(window.currentUser.name)}">
+                ${escapeHtml(initials)}
+            </button>
+            <div class="hidden md:flex items-center gap-2 bg-[#2e3035] border border-[#2d2f33] rounded-[12px] px-2.5 py-1.5">
                 <div class="w-7 h-7 rounded-[8px] bg-[#00b24b] text-white font-extrabold text-xs flex items-center justify-center uppercase">
                     ${escapeHtml(initials)}
                 </div>
-                <div class="hidden sm:block text-left max-w-[120px]">
+                <div class="text-left max-w-[120px]">
                     <p class="text-xs font-extrabold text-[#f0f2f5] truncate leading-tight">${escapeHtml(window.currentUser.name)}</p>
                     <p class="text-[10px] font-semibold text-[#00b24b] truncate leading-tight">@<span>${escapeHtml(username)}</span></p>
                 </div>
@@ -5760,11 +5850,11 @@ function renderNavAuthState() {
         `;
     } else {
         container.innerHTML = `
-            <div class="flex items-center gap-2">
-                <button onclick="openAuthModal('login')" class="px-3 py-2 rounded-[10px] bg-[#0075ff] hover:bg-[#0062d6] text-white font-semibold text-[13px] leading-[1.3] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap">
+            <div class="flex items-center gap-1.5 md:gap-2">
+                <button onclick="openAuthModal('login')" class="px-3.5 py-1.5 md:px-3 md:py-2 rounded-full md:rounded-[10px] bg-[#0075ff] hover:bg-[#0062d6] text-white font-semibold text-[12px] md:text-[13px] leading-[1.3] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap">
                     <span>Masuk</span>
                 </button>
-                <button onclick="openAuthModal('register')" class="px-3 py-2 rounded-[10px] bg-[#00b24b] hover:bg-[#00c853] text-white font-semibold text-[13px] leading-[1.3] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap">
+                <button onclick="openAuthModal('register')" class="hidden md:inline-flex px-3 py-2 rounded-[10px] bg-[#00b24b] hover:bg-[#00c853] text-white font-semibold text-[13px] leading-[1.3] transition-colors items-center gap-1.5 whitespace-nowrap">
                     <span>Daftar</span>
                 </button>
             </div>
@@ -6013,16 +6103,62 @@ function handleLogout() {
     });
 }
 
-/* ==================== 10. RECOMMENDED HORIZONTAL CAROUSEL SLIDER (6 VISIBLE + SLIDE TO 10) ==================== */
+/* ==================== 10. RECOMMENDED HORIZONTAL CAROUSEL SLIDER (SILKY RAF EASING & MOMENTUM INERTIA) ==================== */
+function cancelHorizontalScrollAnim(container) {
+    if (!container) return;
+    if (container._hScrollRaf) {
+        cancelAnimationFrame(container._hScrollRaf);
+        container._hScrollRaf = null;
+    }
+    if (container._hMomentumRaf) {
+        cancelAnimationFrame(container._hMomentumRaf);
+        container._hMomentumRaf = null;
+    }
+}
+
+function animateHorizontalScroll(container, targetLeft, duration = 520) {
+    if (!container) return;
+    cancelHorizontalScrollAnim(container);
+
+    const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+    const startLeft = container.scrollLeft;
+    const clampedTarget = Math.max(0, Math.min(maxScroll, targetLeft));
+    const distance = clampedTarget - startLeft;
+
+    if (Math.abs(distance) < 1) {
+        container.scrollLeft = clampedTarget;
+        return;
+    }
+
+    const startTime = performance.now();
+    // Quintic ease-out for velvety deceleration (Apple/YouTube Music feel)
+    const easeOutQuint = (t) => 1 - Math.pow(1 - t, 5);
+
+    const tick = (now) => {
+        const elapsed = now - startTime;
+        const progress = Math.min(1, elapsed / duration);
+        const eased = easeOutQuint(progress);
+        container.scrollLeft = startLeft + (distance * eased);
+
+        if (progress < 1) {
+            container._hScrollRaf = requestAnimationFrame(tick);
+        } else {
+            container._hScrollRaf = null;
+        }
+    };
+
+    container._hScrollRaf = requestAnimationFrame(tick);
+}
+
 function slideRecommended(direction) {
     const container = document.getElementById('forYouGrid');
     if (!container) return;
     const card = container.firstElementChild;
-    const step = card ? (card.getBoundingClientRect().width + 16) : (container.clientWidth / 6);
-    container.scrollBy({
-        left: direction * step,
-        behavior: 'smooth'
-    });
+    const styles = window.getComputedStyle(container);
+    const gap = parseFloat(styles.columnGap || styles.gap || '16') || 16;
+    const step = card ? (card.getBoundingClientRect().width + gap) : (container.clientWidth * 0.35);
+    const targetLeft = container.scrollLeft + (direction * step * (window.innerWidth >= 768 ? 1.5 : 1.15));
+    animateHorizontalScroll(container, targetLeft, 540);
 }
 
 function seekRecommendedStep(percent) {
@@ -6030,15 +6166,13 @@ function seekRecommendedStep(percent) {
     if (!container) return;
     const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
     const pct = Math.max(0, Math.min(100, parseFloat(percent) || 0));
-    container.scrollTo({
-        left: (pct / 100) * maxScroll,
-        behavior: 'smooth'
-    });
+    animateHorizontalScroll(container, (pct / 100) * maxScroll, 500);
 }
 
 function seekRecommendedSlider(percent) {
     const container = document.getElementById('forYouGrid');
     if (!container) return;
+    cancelHorizontalScrollAnim(container);
     const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
     const pct = Math.max(0, Math.min(100, parseFloat(percent) || 0));
     container.scrollLeft = (pct / 100) * maxScroll;
@@ -6054,105 +6188,372 @@ function onRecommendedScroll() {
 }
 
 function updateRecommendedSliderVisuals(pct) {
+    const container = document.getElementById('forYouGrid');
     const thumb = document.getElementById('recommendedScrollbarThumb');
     const prevBtn = document.getElementById('recPrevBtn');
     const nextBtn = document.getElementById('recNextBtn');
+    const fadeLeft = document.getElementById('recFadeLeft');
+    const fadeRight = document.getElementById('recFadeRight');
 
-    // Thumb memiliki lebar 60% dari track (6 dari 10 kartu), sehingga translateX bergerak dari 0% hingga 66.67% dari lebar dirinya sendiri
     if (thumb) {
-        const maxTranslatePct = ((100 - 60) / 60) * 100; // 66.6667%
+        let thumbRatio = 0.6;
+        if (container && container.scrollWidth > 0) {
+            thumbRatio = Math.max(0.2, Math.min(1, container.clientWidth / container.scrollWidth));
+        }
+        const thumbWidthPct = thumbRatio * 100;
+        const maxTranslatePct = thumbRatio < 1 ? ((100 - thumbWidthPct) / thumbWidthPct) * 100 : 0;
         const translatePct = (pct / 100) * maxTranslatePct;
-        thumb.style.transform = `translateX(${translatePct.toFixed(2)}%)`;
+        thumb.style.width = `${thumbWidthPct.toFixed(2)}%`;
+        thumb.style.transform = `translate3d(${translatePct.toFixed(2)}%, 0, 0)`;
+    }
+
+    const canScroll = container ? (container.scrollWidth - container.clientWidth > 4) : true;
+    if (fadeLeft) {
+        fadeLeft.style.opacity = (canScroll && pct > 1.5) ? '1' : '0';
+    }
+    if (fadeRight) {
+        fadeRight.style.opacity = (canScroll && pct < 98.5) ? '1' : '0';
     }
 
     if (prevBtn) {
         const atStart = pct <= 1;
         prevBtn.disabled = atStart;
         prevBtn.className = atStart
-            ? 'w-9 h-9 rounded-full bg-[#2e3035] border border-[#2d2f33] text-[#53575f] cursor-not-allowed flex items-center justify-center transition-all'
-            : 'w-9 h-9 rounded-full bg-[#2e3035] hover:bg-[#383b42] border border-[#2d2f33] text-[#f0f2f5] flex items-center justify-center transition-all active:scale-95';
+            ? 'hidden sm:flex w-9 h-9 rounded-full bg-[#2e3035] border border-[#2d2f33] text-[#53575f] cursor-not-allowed items-center justify-center transition-all'
+            : 'hidden sm:flex w-9 h-9 rounded-full bg-[#2e3035] hover:bg-[#383b42] border border-[#2d2f33] text-[#f0f2f5] items-center justify-center transition-all active:scale-95';
     }
 
     if (nextBtn) {
         const atEnd = pct >= 99;
         nextBtn.disabled = atEnd;
         nextBtn.className = atEnd
-            ? 'w-9 h-9 rounded-full bg-[#2e3035] border border-[#2d2f33] text-[#53575f] cursor-not-allowed flex items-center justify-center transition-all'
-            : 'w-9 h-9 rounded-full bg-[#2e3035] hover:bg-[#383b42] border border-[#2d2f33] text-[#f0f2f5] flex items-center justify-center transition-all active:scale-95';
+            ? 'hidden sm:flex w-9 h-9 rounded-full bg-[#2e3035] border border-[#2d2f33] text-[#53575f] cursor-not-allowed items-center justify-center transition-all'
+            : 'hidden sm:flex w-9 h-9 rounded-full bg-[#2e3035] hover:bg-[#383b42] border border-[#2d2f33] text-[#f0f2f5] items-center justify-center transition-all active:scale-95';
     }
 }
 
-// Inisialisasi drag interaktif pada track scrollbar & drag-to-scroll pada deretan kartu rekomendasi
+function attachHorizontalDragScroll(el) {
+    if (!el || el.dataset.dragScrollBound === '1') return;
+    el.dataset.dragScrollBound = '1';
+
+    let isDown = false;
+    let startX = 0;
+    let lastX = 0;
+    let lastTime = 0;
+    let velocity = 0; // px per ms
+    let startScrollLeft = 0;
+    let didDrag = false;
+    let suppressClickUntil = 0;
+
+    // Immediately cancel any programmatic animation/momentum when user touches the strip
+    el.addEventListener('touchstart', () => {
+        cancelHorizontalScrollAnim(el);
+    }, { passive: true });
+
+    el.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        if (e.target.closest('input, select, textarea')) return;
+        cancelHorizontalScrollAnim(el);
+        isDown = true;
+        didDrag = false;
+        startX = e.clientX;
+        lastX = e.clientX;
+        lastTime = performance.now();
+        velocity = 0;
+        startScrollLeft = el.scrollLeft;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (!isDown) return;
+        const now = performance.now();
+        const dt = Math.max(1, now - lastTime);
+        const stepDx = e.clientX - lastX;
+        const totalDx = e.clientX - startX;
+
+        if (Math.abs(totalDx) > 5) {
+            didDrag = true;
+            el.classList.add('is-dragging');
+        }
+        if (didDrag) {
+            el.scrollLeft = startScrollLeft - totalDx;
+            // Smooth exponential moving average of drag velocity (px/ms)
+            const instantV = -stepDx / dt;
+            velocity = (velocity * 0.6) + (instantV * 0.4);
+        }
+        lastX = e.clientX;
+        lastTime = now;
+    });
+
+    const startMomentumGlide = (initialV) => {
+        let v = Math.max(-2.6, Math.min(2.6, initialV));
+        let prevTime = performance.now();
+
+        const step = (now) => {
+            const dt = Math.min(32, Math.max(1, now - prevTime));
+            prevTime = now;
+            el.scrollLeft += v * dt;
+
+            // Normalized friction factor (~0.935 per 16ms frame) for silky natural coasting
+            const decay = Math.pow(0.935, dt / 16);
+            v *= decay;
+
+            const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+            if (el.scrollLeft <= 0 || el.scrollLeft >= maxScroll || Math.abs(v) < 0.03) {
+                el._hMomentumRaf = null;
+                return;
+            }
+            el._hMomentumRaf = requestAnimationFrame(step);
+        };
+        el._hMomentumRaf = requestAnimationFrame(step);
+    };
+
+    const endMouseDrag = () => {
+        if (!isDown) return;
+        isDown = false;
+        el.classList.remove('is-dragging');
+        if (didDrag) {
+            suppressClickUntil = Date.now() + 100;
+            const staleMs = performance.now() - lastTime;
+            if (staleMs < 90 && Math.abs(velocity) > 0.08) {
+                startMomentumGlide(velocity);
+            }
+        }
+    };
+
+    window.addEventListener('mouseup', endMouseDrag);
+    window.addEventListener('blur', endMouseDrag);
+
+    // Prevent accidental card/filter click right after dragging horizontally
+    el.addEventListener('click', (e) => {
+        if (Date.now() < suppressClickUntil) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    }, true);
+}
+
+function isTouchInsideHorizontalScroller(target, boundaryEl) {
+    let node = target;
+    while (node && node !== boundaryEl && node !== document.body) {
+        if (node.classList && node.classList.contains('h-swipe-track')) {
+            if (node.scrollWidth > node.clientWidth + 2) return true;
+        }
+        if (node.id === 'vinyl3dContainer' || node.id === 'vis3dStyleSwitcher' || node.id === 'forYouGrid') {
+            return true;
+        }
+        if (node.nodeType === 1) {
+            const style = window.getComputedStyle(node);
+            if ((style.overflowX === 'auto' || style.overflowX === 'scroll') && node.scrollWidth > node.clientWidth + 2) {
+                return true;
+            }
+        }
+        node = node.parentElement;
+    }
+    return false;
+}
+
+function initMobileTouchNavigation() {
+    if (window.__minimaMobileSwipeBound) return;
+    window.__minimaMobileSwipeBound = true;
+
+    const tabOrder = ['home', 'discover', 'playlists', 'about'];
+    let swipeState = null;
+
+    document.addEventListener('touchstart', (e) => {
+        if (window.innerWidth >= 768 || e.touches.length !== 1) {
+            swipeState = null;
+            return;
+        }
+        if (document.body.classList.contains('mobile-search-open')) {
+            swipeState = null;
+            return;
+        }
+        if (document.querySelector('.modal.active') || document.getElementById('sweet-alert-overlay')?.classList.contains('open')) {
+            swipeState = null;
+            return;
+        }
+        const activeSection = document.querySelector('.section.active');
+        if (!activeSection || !tabOrder.includes(activeSection.id)) {
+            swipeState = null;
+            return;
+        }
+        if (e.target.closest('input, textarea, select, [data-no-tab-swipe], #vinyl3dContainer')) {
+            swipeState = null;
+            return;
+        }
+        if (isTouchInsideHorizontalScroller(e.target, activeSection)) {
+            swipeState = null;
+            return;
+        }
+
+        const touch = e.touches[0];
+        swipeState = {
+            section: activeSection,
+            sectionIdx: tabOrder.indexOf(activeSection.id),
+            startX: touch.clientX,
+            startY: touch.clientY,
+            lastDx: 0,
+            lastDy: 0,
+            startTime: performance.now(),
+            lockedHorizontal: false
+        };
+    }, { passive: true });
+
+    document.addEventListener('touchmove', (e) => {
+        if (!swipeState || e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        const dx = touch.clientX - swipeState.startX;
+        const dy = touch.clientY - swipeState.startY;
+        swipeState.lastDx = dx;
+        swipeState.lastDy = dy;
+
+        if (!swipeState.lockedHorizontal) {
+            if (Math.abs(dx) < 14 && Math.abs(dy) < 14) return;
+            if (Math.abs(dy) >= Math.abs(dx) * 0.85) {
+                swipeState = null;
+                return;
+            }
+            swipeState.lockedHorizontal = true;
+            swipeState.section.classList.add('section-touch-dragging');
+            swipeState.section.style.transition = 'none';
+        }
+
+        const atStartBoundary = swipeState.sectionIdx === 0 && dx > 0;
+        const atEndBoundary = swipeState.sectionIdx === tabOrder.length - 1 && dx < 0;
+        const factor = (atStartBoundary || atEndBoundary) ? 0.14 : 0.34;
+        const maxShift = (atStartBoundary || atEndBoundary) ? 16 : 52;
+        const shift = Math.max(-maxShift, Math.min(maxShift, dx * factor));
+
+        swipeState.section.style.transform = `translate3d(${shift.toFixed(1)}px, 0, 0)`;
+        swipeState.section.style.opacity = String(Math.max(0.84, 1 - (Math.abs(shift) / 260)));
+    }, { passive: true });
+
+    const finishTouchSwipe = (cancelled = false) => {
+        if (!swipeState) return;
+        const state = swipeState;
+        swipeState = null;
+
+        const el = state.section;
+        if (!state.lockedHorizontal) return;
+
+        const elapsed = Math.max(1, performance.now() - state.startTime);
+        const absDx = Math.abs(state.lastDx);
+        const velocity = absDx / elapsed;
+        const isValidSwipe = !cancelled
+            && (absDx >= 68 || (absDx >= 38 && velocity > 0.38))
+            && absDx > Math.abs(state.lastDy) * 1.35;
+
+        let targetIdx = state.sectionIdx;
+        if (isValidSwipe) {
+            targetIdx = state.lastDx < 0 ? state.sectionIdx + 1 : state.sectionIdx - 1;
+        }
+
+        if (targetIdx >= 0 && targetIdx < tabOrder.length && targetIdx !== state.sectionIdx) {
+            el.classList.remove('section-touch-dragging');
+            el.style.transition = '';
+            el.style.transform = '';
+            el.style.opacity = '';
+            showSection(tabOrder[targetIdx], null);
+        } else {
+            el.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease';
+            el.style.transform = 'translate3d(0, 0, 0)';
+            el.style.opacity = '1';
+            setTimeout(() => {
+                el.classList.remove('section-touch-dragging');
+                el.style.transition = '';
+                el.style.transform = '';
+                el.style.opacity = '';
+            }, 230);
+        }
+    };
+
+    document.addEventListener('touchend', () => finishTouchSwipe(false), { passive: true });
+    document.addEventListener('touchcancel', () => finishTouchSwipe(true), { passive: true });
+}
+
+// Inisialisasi drag/touch interaktif pada track scrollbar, horizontal strip (.h-swipe-track) & swipe navigasi mobile
 document.addEventListener('DOMContentLoaded', () => {
     const track = document.getElementById('recommendedScrollbarTrack');
     const thumb = document.getElementById('recommendedScrollbarThumb');
-    const container = document.getElementById('forYouGrid');
 
-    if (track && thumb && container) {
+    if (track && thumb) {
         let isDraggingThumb = false;
         let grabOffsetX = 0;
 
-        // Jika diklik pada bagian hijau (thumb) di mana pun, JANGAN pindah posisi kecuali digeser (drag)
-        thumb.addEventListener('mousedown', (e) => {
-            e.stopPropagation();
-            e.preventDefault();
+        const beginThumbDrag = (clientX) => {
             isDraggingThumb = true;
+            track.classList.add('is-thumb-dragging');
             const thumbRect = thumb.getBoundingClientRect();
-            grabOffsetX = e.clientX - thumbRect.left;
-        });
+            grabOffsetX = clientX - thumbRect.left;
+        };
 
-        // Jika diklik pada bagian track kosong (di luar bagian hijau), geser ke posisi tersebut
-        track.addEventListener('mousedown', (e) => {
-            if (e.target === thumb || thumb.contains(e.target)) return;
+        const moveThumbDrag = (clientX) => {
+            if (!isDraggingThumb) return;
             const trackRect = track.getBoundingClientRect();
             const thumbRect = thumb.getBoundingClientRect();
             const thumbWidth = thumbRect.width || (trackRect.width * 0.6);
             const usableWidth = Math.max(1, trackRect.width - thumbWidth);
-            const offset = e.clientX - trackRect.left - (thumbWidth / 2);
+            const newThumbLeft = clientX - trackRect.left - grabOffsetX;
+            const pct = Math.max(0, Math.min(100, (newThumbLeft / usableWidth) * 100));
+            seekRecommendedSlider(pct);
+        };
+
+        const jumpTrackTo = (clientX) => {
+            const trackRect = track.getBoundingClientRect();
+            const thumbRect = thumb.getBoundingClientRect();
+            const thumbWidth = thumbRect.width || (trackRect.width * 0.6);
+            const usableWidth = Math.max(1, trackRect.width - thumbWidth);
+            const offset = clientX - trackRect.left - (thumbWidth / 2);
             const pct = Math.max(0, Math.min(100, (offset / usableWidth) * 100));
             seekRecommendedStep(pct);
+        };
+
+        // Jika diklik/disentuh pada bagian hijau (thumb) di mana pun, geser (drag)
+        thumb.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            beginThumbDrag(e.clientX);
         });
+        thumb.addEventListener('touchstart', (e) => {
+            if (e.touches.length !== 1) return;
+            e.stopPropagation();
+            beginThumbDrag(e.touches[0].clientX);
+        }, { passive: true });
+
+        // Jika diklik/disentuh pada bagian track kosong (di luar bagian hijau), geser ke posisi tersebut
+        track.addEventListener('mousedown', (e) => {
+            if (e.target === thumb || thumb.contains(e.target)) return;
+            jumpTrackTo(e.clientX);
+        });
+        track.addEventListener('touchstart', (e) => {
+            if (e.touches.length !== 1 || e.target === thumb || thumb.contains(e.target)) return;
+            jumpTrackTo(e.touches[0].clientX);
+        }, { passive: true });
 
         window.addEventListener('mousemove', (e) => {
             if (!isDraggingThumb) return;
             e.preventDefault();
-            const trackRect = track.getBoundingClientRect();
-            const thumbRect = thumb.getBoundingClientRect();
-            const thumbWidth = thumbRect.width || (trackRect.width * 0.6);
-            const usableWidth = Math.max(1, trackRect.width - thumbWidth);
-            const newThumbLeft = e.clientX - trackRect.left - grabOffsetX;
-            const pct = Math.max(0, Math.min(100, (newThumbLeft / usableWidth) * 100));
-            seekRecommendedSlider(pct);
+            moveThumbDrag(e.clientX);
         });
+        window.addEventListener('touchmove', (e) => {
+            if (!isDraggingThumb || e.touches.length !== 1) return;
+            e.preventDefault();
+            moveThumbDrag(e.touches[0].clientX);
+        }, { passive: false });
 
-        window.addEventListener('mouseup', () => {
+        const endThumbDrag = () => {
             isDraggingThumb = false;
-        });
-
-        // Drag-to-scroll langsung pada kartu #forYouGrid
-        let isDraggingCards = false;
-        let startX = 0;
-        let startScrollLeft = 0;
-
-        container.addEventListener('mousedown', (e) => {
-            if (e.target.closest('button')) return;
-            isDraggingCards = true;
-            startX = e.pageX;
-            startScrollLeft = container.scrollLeft;
-        });
-
-        window.addEventListener('mousemove', (e) => {
-            if (!isDraggingCards) return;
-            const dx = e.pageX - startX;
-            if (Math.abs(dx) > 4) {
-                container.scrollLeft = startScrollLeft - dx;
-            }
-        });
-
-        window.addEventListener('mouseup', () => {
-            isDraggingCards = false;
-        });
+            track.classList.remove('is-thumb-dragging');
+        };
+        window.addEventListener('mouseup', endThumbDrag);
+        window.addEventListener('touchend', endThumbDrag, { passive: true });
+        window.addEventListener('touchcancel', endThumbDrag, { passive: true });
     }
+
+    document.querySelectorAll('.h-swipe-track').forEach(attachHorizontalDragScroll);
+    initMobileTouchNavigation();
+    onRecommendedScroll();
+    window.addEventListener('resize', onRecommendedScroll);
 });
 
 /* ==================== SOCIAL MEDIA SHARE SYSTEM (WHATSAPP, FACEBOOK, INSTAGRAM, X, COPY LINK) ==================== */

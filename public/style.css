@@ -717,6 +717,57 @@ body.modal-open {
     display: none;
 }
 
+/* Smooth Horizontal Touch & Drag Track (allows both left/right swipe & vertical page scroll) */
+.h-swipe-track {
+    touch-action: pan-x pan-y;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scroll-behavior: auto;
+}
+
+.section.section-touch-dragging {
+    animation: none !important;
+    will-change: transform, opacity;
+}
+
+/* Eye-candy silky transitions & GPU compositing for Recommended Carousel */
+#forYouGrid {
+    transform: translateZ(0);
+}
+
+#forYouGrid .home-rec-card {
+    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, background-color 0.28s ease, box-shadow 0.34s ease;
+    will-change: transform;
+    backface-visibility: hidden;
+}
+
+@media (hover: hover) {
+    #forYouGrid:not(.is-dragging) .home-rec-card:hover {
+        transform: translateY(-4px);
+        border-color: rgba(0, 178, 75, 0.55) !important;
+        box-shadow: 0 14px 28px -8px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 178, 75, 0.15) !important;
+    }
+}
+
+#forYouGrid.is-dragging .home-rec-art img {
+    transition: none !important;
+}
+
+#forYouGrid .home-rec-card:active {
+    transform: scale(0.97);
+}
+
+#recommendedScrollbarThumb {
+    will-change: transform, width;
+    transition: background-color 0.22s ease, box-shadow 0.25s ease;
+}
+
+#recommendedScrollbarTrack:hover #recommendedScrollbarThumb,
+#recommendedScrollbarTrack.is-thumb-dragging #recommendedScrollbarThumb {
+    background-color: #00c853;
+    box-shadow: 0 0 12px rgba(0, 178, 75, 0.5);
+}
+
 /* Custom Dark Scrollbar for Interactive Lyrics Modal */
 #lyricsScrollContainer {
     scrollbar-width: thin;
@@ -1048,6 +1099,432 @@ body.modal-open {
     transform: scale(1);
     pointer-events: auto;
 }
+
+/* ==================== NATIVE MOBILE APP EXPERIENCE (< 768px / md) ==================== */
+/* Seluruh aturan di bawah hanya aktif pada layar < 768px sehingga tampilan desktop (>= 768px) 100% aman & identik. */
+
+.mobile-nav-btn.active {
+    color: #00b24b !important;
+}
+
+.mobile-nav-btn.active .mobile-nav-icon-pill {
+    background-color: rgba(0, 178, 75, 0.14);
+    color: #00b24b;
+}
+
+@keyframes modalSheetSlideUp {
+    0% {
+        opacity: 0;
+        transform: translateY(100%);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes modalSheetSlideDown {
+    0% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(100%);
+    }
+}
+
+@media (max-width: 767px) {
+    html, body {
+        overflow-x: hidden;
+        overflow-x: clip;
+        -webkit-tap-highlight-color: transparent;
+        overscroll-behavior-y: contain;
+    }
+
+    #mobileBottomNav {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    #mainContent {
+        padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+    }
+
+    body.mobile-player-active #mainContent {
+        padding-bottom: calc(164px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    /* Native Full-Width Mobile Search Overlay */
+    body.mobile-search-open #searchWrapper {
+        display: flex !important;
+        align-items: center;
+        gap: 8px;
+        position: fixed !important;
+        top: 0;
+        left: 0;
+        right: 0;
+        width: 100% !important;
+        height: 56px;
+        padding: 8px 12px;
+        background-color: #141415;
+        border-bottom: 1px solid #2d2f33;
+        z-index: 80;
+    }
+
+    body.mobile-search-open #searchWrapper #searchSuggestions {
+        position: fixed !important;
+        top: 56px !important;
+        left: 0 !important;
+        right: 0 !important;
+        margin-top: 0 !important;
+        border-radius: 0 0 18px 18px !important;
+        border-top: none !important;
+        max-height: calc(100dvh - 72px) !important;
+        z-index: 79;
+    }
+
+    /* Artist Profile View stacked vertically on narrow screens */
+    #discover.artist-view-active {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 1.25rem !important;
+    }
+
+    /* Native Docked Floating Mini-Player Above Bottom Nav */
+    #bottomAudioPlayer {
+        left: 10px !important;
+        right: 10px !important;
+        bottom: calc(64px + env(safe-area-inset-bottom, 0px) + 8px) !important;
+        width: auto !important;
+        border-radius: 14px !important;
+        border: 1px solid #2d2f33 !important;
+        background: rgba(30, 32, 36, 0.96) !important;
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5) !important;
+        padding: 8px 10px 8px !important;
+    }
+
+    #bottomAudioPlayer.translate-y-full {
+        transform: translateY(calc(100% + 110px)) !important;
+    }
+
+    #bottomAudioPlayer .audio-bar-inner {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) auto auto auto;
+        grid-template-rows: auto auto;
+        align-items: center;
+        gap: 6px 6px !important;
+    }
+
+    #bottomAudioPlayer .player-track-info {
+        grid-column: 1;
+        grid-row: 1;
+        min-width: 0;
+        width: auto !important;
+        gap: 8px !important;
+    }
+
+    #bottomAudioPlayer .player-track-info > * + * {
+        margin-left: 0 !important;
+    }
+
+    #bottomAudioPlayer #playerCover {
+        width: 40px !important;
+        height: 40px !important;
+        border-radius: 8px !important;
+    }
+
+    #bottomAudioPlayer #playerTitle {
+        font-size: 13px !important;
+        line-height: 1.25 !important;
+    }
+
+    #bottomAudioPlayer #playerArtist {
+        font-size: 11px !important;
+        line-height: 1.2 !important;
+    }
+
+    #bottomAudioPlayer .player-controls-col,
+    #bottomAudioPlayer .player-actions-col {
+        display: contents !important;
+    }
+
+    #bottomAudioPlayer .player-mode-dock {
+        grid-column: 2;
+        grid-row: 1;
+        height: 32px !important;
+        padding: 2px !important;
+        border-radius: 9px !important;
+        gap: 2px !important;
+    }
+
+    #bottomAudioPlayer .player-mode-dock > button {
+        height: 26px !important;
+        width: 28px !important;
+        padding: 0 !important;
+        border-radius: 7px !important;
+    }
+
+    #bottomAudioPlayer .player-mode-dock > button:nth-child(3),
+    #bottomAudioPlayer .player-mode-dock > button:nth-child(4) {
+        display: none !important;
+    }
+
+    #bottomAudioPlayer .player-transport-row {
+        grid-column: 3;
+        grid-row: 1;
+        margin-bottom: 0 !important;
+        gap: 4px !important;
+    }
+
+    #bottomAudioPlayer .player-transport-row > * + * {
+        margin-left: 0 !important;
+    }
+
+    #bottomAudioPlayer .player-prev-btn {
+        display: none !important;
+    }
+
+    #bottomAudioPlayer #mainPlayBtn {
+        width: 34px !important;
+        height: 34px !important;
+    }
+
+    #bottomAudioPlayer #mainPlayBtn svg {
+        width: 16px !important;
+        height: 16px !important;
+    }
+
+    #bottomAudioPlayer .player-next-btn {
+        width: 28px;
+        height: 28px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    #bottomAudioPlayer .player-close-btn {
+        grid-column: 4;
+        grid-row: 1;
+        width: 28px !important;
+        height: 28px !important;
+        border-radius: 8px !important;
+    }
+
+    #bottomAudioPlayer .player-close-btn svg {
+        width: 13px !important;
+        height: 13px !important;
+    }
+
+    #bottomAudioPlayer .player-seek-row {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        gap: 0 !important;
+    }
+
+    #bottomAudioPlayer .player-seek-row > * + * {
+        margin-left: 0 !important;
+    }
+
+    #bottomAudioPlayer #playerCurrentTime,
+    #bottomAudioPlayer #playerDuration {
+        display: none !important;
+    }
+
+    #bottomAudioPlayer .player-seek-row .relative {
+        padding-top: 2px !important;
+        padding-bottom: 0 !important;
+    }
+
+    #bottomAudioPlayer .player-seek-slider {
+        height: 3.5px !important;
+    }
+
+    /* Native Mobile Bottom-Sheet Modals */
+    .modal {
+        align-items: flex-end !important;
+        justify-content: center !important;
+    }
+
+    .modal.active > div {
+        animation: modalSheetSlideUp 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+    }
+
+    .modal.modal-closing > div {
+        animation: modalSheetSlideDown 0.22s ease-in forwards !important;
+    }
+
+    .modal .ex-modal-card {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        border-radius: 22px 22px 0 0 !important;
+        border-bottom: none !important;
+        max-height: 90dvh !important;
+        padding: 16px 16px calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    /* Full-Screen Native "Now Playing" Screens on Mobile (3D Vinyl/Visualizer & Live Lyrics) */
+    #vinylModal .ex-modal-card,
+    #lyricsModal .ex-modal-card {
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        border-radius: 0 !important;
+        border: none !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        padding: calc(14px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+        overflow-y: auto !important;
+    }
+
+    #vinylModal .vinyl-canvas-container {
+        flex: 1 1 auto !important;
+        min-height: 240px !important;
+        height: clamp(240px, 38dvh, 360px) !important;
+        touch-action: none !important;
+    }
+
+    #lyricsModal #lyricsScrollContainer {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        padding: 20px 14px !important;
+    }
+
+    #authModal > div {
+        height: 100dvh !important;
+    }
+
+    /* Native Mobile Cards & List Rows (Round 2: Spotify/YouTube Music feel, < 768px only) */
+    .home-rec-card {
+        background: transparent !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+    }
+
+    .home-rec-card .home-rec-art {
+        border-radius: 14px !important;
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
+    }
+
+    .home-rec-card .home-rec-meta {
+        padding: 8px 2px 0 !important;
+    }
+
+    .home-rec-card .card-web-footer {
+        display: none !important;
+    }
+
+    .trending-chart-row {
+        background: transparent !important;
+        border: none !important;
+        border-bottom: 1px solid rgba(45, 47, 51, 0.55) !important;
+        border-radius: 0 !important;
+        padding: 10px 2px !important;
+        gap: 10px !important;
+        box-shadow: none !important;
+    }
+
+    .trending-chart-row:last-child {
+        border-bottom: none !important;
+    }
+
+    #discoverGrid .discover-song-card {
+        display: grid !important;
+        grid-template-columns: 56px minmax(0, 1fr) auto !important;
+        align-items: center !important;
+        gap: 12px !important;
+        background: transparent !important;
+        border: none !important;
+        border-bottom: 1px solid rgba(45, 47, 51, 0.5) !important;
+        border-radius: 0 !important;
+        padding: 9px 2px !important;
+        box-shadow: none !important;
+    }
+
+    #discoverGrid .discover-song-card:last-child {
+        border-bottom: none !important;
+    }
+
+    #discoverGrid .discover-song-card .discover-art {
+        width: 56px !important;
+        height: 56px !important;
+        border-radius: 10px !important;
+        flex-shrink: 0;
+    }
+
+    #discoverGrid .discover-song-card .discover-art .discover-rating-badge,
+    #discoverGrid .discover-song-card .discover-art .discover-touch-play {
+        display: none !important;
+    }
+
+    #discoverGrid .discover-song-card .discover-meta {
+        padding: 0 !important;
+        min-width: 0 !important;
+    }
+
+    #discoverGrid .discover-song-card .discover-web-footer {
+        display: none !important;
+    }
+
+    #playlistsGrid .playlist-lib-card {
+        display: grid !important;
+        grid-template-columns: 60px minmax(0, 1fr) auto !important;
+        align-items: center !important;
+        gap: 12px !important;
+        padding: 9px 2px !important;
+        background: transparent !important;
+        border: none !important;
+        border-bottom: 1px solid rgba(45, 47, 51, 0.5) !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+    }
+
+    #playlistsGrid .playlist-lib-card:last-child {
+        border-bottom: none !important;
+    }
+
+    #playlistsGrid .playlist-lib-card .playlist-lib-art {
+        width: 60px !important;
+        height: 60px !important;
+        border-radius: 10px !important;
+        flex-shrink: 0;
+    }
+
+    #playlistsGrid .playlist-lib-card .playlist-lib-camera,
+    #playlistsGrid .playlist-lib-card .playlist-lib-owner {
+        display: none !important;
+    }
+
+    #playlistsGrid .playlist-lib-card .playlist-lib-meta {
+        padding: 0 !important;
+        min-width: 0 !important;
+    }
+
+    #playlistsGrid .playlist-lib-card .playlist-lib-desc,
+    #playlistsGrid .playlist-lib-card .playlist-lib-footer {
+        display: none !important;
+    }
+
+    #playlistViewSongs > div,
+    #playlistAddSongResults > div {
+        background: transparent !important;
+        border: none !important;
+        border-bottom: 1px solid rgba(45, 47, 51, 0.5) !important;
+        border-radius: 0 !important;
+        padding: 10px 2px !important;
+    }
+
+    #playlistViewSongs > div:last-child,
+    #playlistAddSongResults > div:last-child {
+        border-bottom: none !important;
+    }
+}
+
 
 
 

@@ -4,7 +4,89 @@
   <p><strong>Platform Jelajah Musik Multimedia Berbasis Web</strong></p>
 </div>
 
-Minima Interactive Audio adalah aplikasi web multimedia interaktif yang dirancang untuk memberikan pengalaman eksplorasi musik digital secara menyeluruh. Aplikasi ini mengintegrasikan **lima elemen multimedia** — **Teks, Gambar, Audio, Video, serta Animasi & Objek 3D interaktif** — ke dalam satu platform berbasis **Laravel 13**, **Blender (`.glb`)**, **Three.js (WebGL)**, dan **Web Audio API (Real-Time FFT)**.
+Minima Interactive Audio adalah aplikasi web multimedia interaktif yang dirancang untuk memberikan pengalaman eksplorasi musik digital secara menyeluruh. Aplikasi ini mengintegrasikan **lima elemen multimedia** — **Teks, Gambar, Audio, Video, serta Animasi & Objek 3D interaktif** — ke dalam satu platform berbasis **Laravel 13**, **Blender (`.glb`)**, **Three.js (WebGL)**, dan **Web Audio API (Real-Time FFT)** dengan tampilan adaptif **Desktop & Native Mobile App UX**.
+
+---
+
+## Pratinjau Antarmuka (Desktop & Mobile)
+
+### Versi Desktop
+
+<p align="center">
+  <img src="docs/screenshots/desktop-home.png" alt="Minima Desktop - Beranda Utama" width="92%" />
+  <br />
+  <sub><b>Beranda Utama Desktop</b> — Carousel Direkomendasikan dengan animasi halus, Trending Minggu Ini (Top 10 Chart), dan navigasi bilah atas simetris.</sub>
+</p>
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center" width="50%">
+        <img src="docs/screenshots/desktop-discover.png" alt="Minima Desktop - Katalog 200 Lagu" width="100%" />
+        <br />
+        <sub><b>Telusuri Katalog (200 Lagu)</b> — Filter 8 genre, era 1960s–2020s, dan <i>Bottom Player</i> persisten.</sub>
+      </td>
+      <td align="center" width="50%">
+        <img src="docs/screenshots/desktop-3d-vinyl.png" alt="Minima Desktop - Piringan Hitam 3D" width="100%" />
+        <br />
+        <sub><b>Piringan Hitam 3D (Blender + Three.js)</b> — Stiker kover dinamis, rotasi 360°, dan lengan <i>tonearm</i>.</sub>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" width="50%">
+        <img src="docs/screenshots/desktop-3d-visualizer.png" alt="Minima Desktop - 3D Audio Visualizer FFT" width="100%" />
+        <br />
+        <sub><b>3D Audio Visualizer (Real-Time FFT)</b> — Preset AudioFabric Wave, Spectrum + Caps, Morph Sphere &amp; meter BASS/MID/HIGH.</sub>
+      </td>
+      <td align="center" width="50%">
+        <img src="docs/screenshots/desktop-about.png" alt="Minima Desktop - Tentang Kami Interaktif" width="100%" />
+        <br />
+        <sub><b>Tentang Kami Interaktif</b> — Ringkasan metrik platform, kartu demo fitur multimedia, dan profil tim.</sub>
+      </td>
+    </tr>
+  </table>
+</div>
+
+### Versi Mobile (`< 768px` Native App Experience)
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center" width="33.3%">
+        <img src="docs/screenshots/mobile-home.png" alt="Minima Mobile - Beranda" width="210" />
+        <br />
+        <sub><b>Beranda Mobile</b><br />Chip genre cepat, carousel sentuh, chart rapat, &amp; Bottom Tab Nav.</sub>
+      </td>
+      <td align="center" width="33.3%">
+        <img src="docs/screenshots/mobile-discover.png" alt="Minima Mobile - Telusuri" width="210" />
+        <br />
+        <sub><b>Telusuri Mobile</b><br />Daftar lagu vertikal ringkas, filter <i>swipe</i>, &amp; <i>Floating Mini-Player</i>.</sub>
+      </td>
+      <td align="center" width="33.3%">
+        <img src="docs/screenshots/mobile-detail-sheet.png" alt="Minima Mobile - Detail Bottom Sheet" width="210" />
+        <br />
+        <sub><b>Detail Sheet Lagu</b><br /><i>Bottom-sheet</i> interaktif dengan <i>quick dock</i> 3D, FFT, Lirik, MV &amp; Bagikan.</sub>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" width="33.3%">
+        <img src="docs/screenshots/mobile-about.png" alt="Minima Mobile - Tentang Kami" width="210" />
+        <br />
+        <sub><b>Tentang Kami</b><br />Statistik 4 kolom sejajar &amp; kartu demo fitur dapat digeser (<i>swipe</i>).</sub>
+      </td>
+      <td align="center" width="33.3%">
+        <img src="docs/screenshots/mobile-lyrics.png" alt="Minima Mobile - Live Lyrics" width="210" />
+        <br />
+        <sub><b>Live-Synced Lyrics</b><br />Layar penuh sinkronisasi lirik real-time dengan kontrol pemutar langsung.</sub>
+      </td>
+      <td align="center" width="33.3%">
+        <img src="docs/screenshots/mobile-3d-player.png" alt="Minima Mobile - 3D Visualizer & Vinyl" width="210" />
+        <br />
+        <sub><b>3D Now Playing</b><br />Kanvas WebGL sentuh 360° layar penuh untuk Piringan 3D &amp; Visualizer FFT.</sub>
+      </td>
+    </tr>
+  </table>
+</div>
 
 ---
 
@@ -88,8 +170,8 @@ Aplikasi Minima menerapkan lima elemen sistem multimedia secara terintegrasi:
 - Menambahkan lagu ke dalam playlist baik melalui modal detail lagu maupun pencarian langsung (*inline search*) di halaman detail playlist (**`+ Tambah Lagu`** -> panel **Cari & Tambahkan Lagu**).
 - Membuka halaman detail playlist untuk mendengarkan lagu-lagu koleksi secara berurutan, menghapus lagu dari playlist, mengubah info playlist, atau menghapus playlist.
 
-### 10. Antarmuka Modern & Pemutaran Lintas Modal yang Persisten
-- Terdiri dari 4 tab navigasi utama (**Beranda**, **Telusuri**, **Playlist**, **Tentang Kami**) disertai bilah pencarian dan tombol **Masuk/Daftar** (atau profil pengguna aktif) di sisi kanan.
+### 10. Antarmuka Modern Desktop, Native Mobile UX & Pemutaran Persisten
+- **Tata Letak Adaptif Desktop & Mobile (`< 768px`)**: Pada desktop menampilkan 4 tab navigasi (**Beranda**, **Telusuri**, **Playlist**, **Tentang Kami**) beserta bilah pencarian, fitur bagikan (*Open Graph* per lagu), dan akun pengguna. Pada mobile bertransformasi menjadi antarmuka bergaya aplikasi native dengan *Bottom Tab Navigation Bar*, *Floating Docked Mini-Player*, *Bottom-Sheet Modal*, layar penuh **Live Lyrics** & **3D Now Playing**, strip filter horizontal bebas-geser (`.h-swipe-track`), serta navigasi *swipe* layar kanan/kiri dan metadata PWA (`public/manifest.webmanifest`).
 - Mengadopsi tema gelap datar berkarakter kontras bersih (`#141415` untuk kanvas & bilah navigasi/pemutar, `#2e3035` untuk kartu & modal, garis tepi tipis `#2d2f33`) dengan warna aksen hijau aksi (`#00b24b`) dan biru elektrik (`#0075ff`).
 - Kontinuitas pemutaran persisten: menutup jendela modal **Piringan 3D**, **Lirik**, atau **Video MV** tidak menghentikan musik, melainkan langsung melanjutkan audio di bilah pemutar bawah simetris pada detik terakhir.
 
@@ -133,11 +215,13 @@ minima-interactive-audio/
 |   `-- seeders/
 |       |-- DatabaseSeeder.php            # Skrip pengisian data otomatis
 |       `-- data.json                     # Dataset 200 lagu lengkap beserta artis dan metadata
+|-- docs/
+|   `-- screenshots/                      # Screenshot pratinjau antarmuka versi Desktop & Mobile (README showcase)
 |-- public/
 |   |-- audio/                            # Berkas audio MP3 lokal (200 lagu)
 |   |-- image/                            # Berkas gambar kover album, foto artis, dan kover playlist (/playlists)
 |   |-- js/
-|   |   `-- minima-app.js                 # Logika JavaScript, Three.js 3D Vinyl & FFT Visualizer, Live Lyrics, Audio Player, & AJAX
+|   |   `-- minima-app.js                 # Logika JavaScript, Three.js 3D Vinyl & FFT Visualizer, Touch Swipe, Audio Player, & AJAX
 |   |-- lyrics/                           # Cache lirik tersinkronisasi LRCLIB API (200 JSON v5)
 |   |-- models/                           # Model 3D ekspor Blender format glTF Binary (.glb)
 |   |   |-- minima_audio_visualizer.glb   # Aset 3D Audio Visualizer (.glb)
@@ -148,7 +232,8 @@ minima-interactive-audio/
 |   |   |-- cropper.min.js                # Pustaka pemotongan gambar Cropper.js lokal
 |   |   `-- three.min.js                  # Pustaka grafika WebGL Three.js r128 lokal
 |   |-- index.php                         # Entry-point Laravel + fast-path HTTP 206 Partial Content (<1ms)
-|   `-- style.css                         # Berkas gaya kustom CSS dan animasi modal/slider
+|   |-- manifest.webmanifest              # Metadata Progressive Web App (PWA) untuk pengalaman mobile
+|   `-- style.css                         # Berkas gaya kustom CSS, responsif mobile native, dan animasi modal/slider
 |-- resources/
 |   `-- views/
 |       |-- layouts/

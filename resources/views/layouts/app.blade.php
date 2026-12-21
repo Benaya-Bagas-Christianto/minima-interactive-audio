@@ -2,9 +2,15 @@
 <html lang="id" class="min-h-screen">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#141415">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Minima">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
     @php
         $ogTitle = isset($sharedSong) && $sharedSong
             ? "{$sharedSong->title} — {$sharedSong->artist} | Minima Interactive Audio"
@@ -121,17 +127,18 @@
 
     <!-- Top Navigation Bar (design.md top-nav: canvas #141415 + hairline #2d2f33) -->
     <nav class="bg-[#141415] border-b border-[#2d2f33] fixed top-0 left-0 w-full z-50">
-        <div class="w-full px-4 sm:px-6 lg:px-10">
-            <div class="flex justify-between items-center h-16">
+        <div class="w-full px-3.5 sm:px-6 lg:px-10">
+            <div class="flex justify-between items-center h-14 md:h-16 gap-2">
                 <!-- Brand Logo & Navigation Links -->
-                <div class="flex items-center space-x-6">
-                    <a href="javascript:void(0)" onclick="showSection('home', document.querySelector('.nav-btn'))" class="flex items-center space-x-2">
-                        <svg class="h-8 w-8 text-[#00b24b]" viewBox="0 0 24 24" fill="currentColor">
+                <div class="flex items-center space-x-6 min-w-0">
+                    <a href="javascript:void(0)" onclick="showSection('home', document.querySelector('.nav-btn'))" class="flex items-center space-x-2 flex-shrink-0">
+                        <svg class="h-7 w-7 md:h-8 md:w-8 text-[#00b24b]" viewBox="0 0 24 24" fill="currentColor">
                             <rect x="3" y="8" width="4" height="8" rx="1" class="opacity-70"></rect>
                             <rect x="9" y="4" width="6" height="16" rx="2"></rect>
                             <rect x="17" y="8" width="4" height="8" rx="1" class="opacity-70"></rect>
                         </svg>
-                        <span class="text-2xl font-extrabold tracking-wide text-[#f0f2f5]">Minima</span>
+                        <span class="hidden md:inline text-2xl font-extrabold tracking-wide text-[#f0f2f5]">Minima</span>
+                        <span id="mobileScreenTitle" class="md:hidden text-[20px] font-extrabold tracking-tight text-[#f0f2f5] truncate">Minima</span>
                     </a>
                     
                     <div class="hidden md:flex relative items-center gap-1" id="nav-buttons-container">
@@ -145,15 +152,31 @@
                 </div>
 
                 <!-- Search Input, Live Recommendations Dropdown & User Account Auth -->
-                <div class="flex items-center space-x-3">
-                    <div class="relative w-48 sm:w-64 lg:w-80" id="searchWrapper">
-                        <input type="text" id="searchInput" placeholder="Cari musik, artis, album..." autocomplete="off"
-                            class="bg-[#2e3035] text-[#f0f2f5] placeholder-[#53575f] text-[14px] font-semibold px-3 py-2 rounded-[8px] w-full border border-[#2d2f33] focus:outline-none focus:border-[#0075ff] pr-9 transition-all"> 
-                        <button id="searchButton" onclick="triggerSearch()" class="absolute right-2 top-1/2 -translate-y-1/2 text-[#9aa1b1] hover:text-[#f0f2f5] p-1 rounded-full hover:bg-[#383b42] transition-colors" title="Cari">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                <div class="flex items-center gap-2 md:space-x-3 md:gap-0 flex-shrink-0">
+                    <!-- Mobile-Only Search Trigger Icon -->
+                    <button type="button" id="mobileSearchOpenBtn" onclick="openMobileSearch()" class="md:hidden h-9 w-9 rounded-full bg-[#2e3035] hover:bg-[#383b42] border border-[#2d2f33] text-[#f0f2f5] inline-flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform" title="Cari musik, artis, album">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                    </button>
+
+                    <div class="hidden md:block relative md:w-64 lg:w-80" id="searchWrapper">
+                        <!-- Mobile-Only Back Button inside Search Overlay -->
+                        <button type="button" id="mobileSearchCloseBtn" onclick="closeMobileSearch()" class="md:hidden w-9 h-9 rounded-full bg-[#2e3035] text-[#f0f2f5] border border-[#2d2f33] inline-flex items-center justify-center flex-shrink-0" title="Tutup Pencarian">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.3">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
                             </svg>
                         </button>
+
+                        <div class="relative flex-1 min-w-0">
+                            <input type="text" id="searchInput" placeholder="Cari musik, artis, album..." autocomplete="off"
+                                class="bg-[#2e3035] text-[#f0f2f5] placeholder-[#53575f] text-[14px] font-semibold px-3 py-2 rounded-[8px] w-full border border-[#2d2f33] focus:outline-none focus:border-[#0075ff] pr-9 transition-all"> 
+                            <button id="searchButton" onclick="triggerSearch()" class="absolute right-2 top-1/2 -translate-y-1/2 text-[#9aa1b1] hover:text-[#f0f2f5] p-1 rounded-full hover:bg-[#383b42] transition-colors" title="Cari">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                </svg>
+                            </button>
+                        </div>
 
                         <!-- Live Search Recommendations Dropdown (design.md feature-card-elevated: #2e3035 + #2d2f33 + 16px rounded) -->
                         <div id="searchSuggestions" class="hidden absolute top-full left-0 right-0 mt-2 bg-[#2e3035] border border-[#2d2f33] rounded-[16px] overflow-hidden z-50 max-h-[420px] overflow-y-auto text-left">
@@ -162,7 +185,7 @@
                     </div>
 
                     <!-- Bagikan Website Button -->
-                    <button type="button" onclick="openShareModal('web')" class="h-10 px-2.5 sm:px-3 rounded-[10px] bg-[#2e3035] hover:bg-[#383b42] border border-[#2d2f33] text-[#f0f2f5] text-[13px] font-semibold transition-colors inline-flex items-center justify-center gap-1.5 flex-shrink-0 whitespace-nowrap" title="Bagikan Website Minima ke Media Sosial">
+                    <button type="button" onclick="openShareModal('web')" class="h-9 w-9 md:h-10 md:w-auto md:px-3 rounded-full md:rounded-[10px] bg-[#2e3035] hover:bg-[#383b42] border border-[#2d2f33] text-[#f0f2f5] text-[13px] font-semibold transition-colors inline-flex items-center justify-center gap-1.5 flex-shrink-0 whitespace-nowrap" title="Bagikan Website Minima ke Media Sosial">
                         <svg class="w-4 h-4 text-[#00b24b] flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
                         <span class="hidden xl:inline">Bagikan</span>
                     </button>
@@ -170,11 +193,14 @@
                     <!-- User Account Auth Button / Profile Badge -->
                     <div id="navAuthContainer" class="flex items-center flex-shrink-0">
                         @auth
-                            <div class="flex items-center gap-2 bg-[#2e3035] border border-[#2d2f33] rounded-[12px] px-2.5 py-1.5">
+                            <button type="button" onclick="confirmMobileLogout()" class="md:hidden w-9 h-9 rounded-full bg-[#00b24b] text-white font-extrabold text-xs flex items-center justify-center uppercase ring-2 ring-[#2d2f33] active:scale-95 transition-transform" title="{{ Auth::user()->name }}">
+                                {{ collect(explode(' ', Auth::user()->name))->map(fn($w) => substr($w, 0, 1))->take(2)->implode('') }}
+                            </button>
+                            <div class="hidden md:flex items-center gap-2 bg-[#2e3035] border border-[#2d2f33] rounded-[12px] px-2.5 py-1.5">
                                 <div class="w-7 h-7 rounded-[8px] bg-[#00b24b] text-white font-extrabold text-xs flex items-center justify-center uppercase">
                                     {{ collect(explode(' ', Auth::user()->name))->map(fn($w) => substr($w, 0, 1))->take(2)->implode('') }}
                                 </div>
-                                <div class="hidden sm:block text-left max-w-[120px]">
+                                <div class="text-left max-w-[120px]">
                                     <p class="text-xs font-extrabold text-[#f0f2f5] truncate leading-tight">{{ Auth::user()->name }}</p>
                                     <p class="text-[10px] font-semibold text-[#00b24b] truncate leading-tight">@<span>{{ Auth::user()->username ?? 'member' }}</span></p>
                                 </div>
@@ -184,10 +210,10 @@
                             </div>
                         @else
                             <div class="flex items-center gap-2">
-                                <button onclick="openAuthModal('login')" class="px-3 py-2 rounded-[10px] bg-[#0075ff] hover:bg-[#0062d6] text-white font-semibold text-[13px] leading-[1.3] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap">
+                                <button onclick="openAuthModal('login')" class="px-3.5 py-1.5 md:px-3 md:py-2 rounded-full md:rounded-[10px] bg-[#0075ff] hover:bg-[#0062d6] text-white font-semibold text-[12px] md:text-[13px] leading-[1.3] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap">
                                     <span>Masuk</span>
                                 </button>
-                                <button onclick="openAuthModal('register')" class="px-3 py-2 rounded-[10px] bg-[#00b24b] hover:bg-[#00c853] text-white font-semibold text-[13px] leading-[1.3] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap">
+                                <button onclick="openAuthModal('register')" class="hidden md:inline-flex px-3 py-2 rounded-[10px] bg-[#00b24b] hover:bg-[#00c853] text-white font-semibold text-[13px] leading-[1.3] transition-colors items-center gap-1.5 whitespace-nowrap">
                                     <span>Daftar</span>
                                 </button>
                             </div>
@@ -199,15 +225,45 @@
     </nav>
 
     <!-- Main Content Area -->
-    <main class="flex-1 w-full px-4 sm:px-6 lg:px-10 py-8 pt-24 pb-32">
+    <main id="mainContent" class="flex-1 w-full px-3.5 sm:px-6 lg:px-10 py-5 sm:py-8 pt-20 sm:pt-24 pb-28 md:pb-32">
         @yield('content')
     </main>
 
+    <!-- Native Mobile Bottom Tab Navigation Bar (< 768px Only, Hidden on Desktop md:hidden) -->
+    <nav id="mobileBottomNav" aria-label="Navigasi Mobile" class="md:hidden fixed bottom-0 left-0 right-0 z-[45] bg-[#141415]/95 backdrop-blur-xl border-t border-[#2d2f33]">
+        <div class="grid grid-cols-4 h-16 px-1.5">
+            <button type="button" data-section="home" onclick="showSection('home', null)" class="mobile-nav-btn active flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-[#9aa1b1] transition-colors">
+                <span class="mobile-nav-icon-pill w-10 h-6 rounded-full flex items-center justify-center transition-colors">
+                    <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                </span>
+                <span>Beranda</span>
+            </button>
+            <button type="button" data-section="discover" onclick="showSection('discover', null)" class="mobile-nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-[#9aa1b1] transition-colors">
+                <span class="mobile-nav-icon-pill w-10 h-6 rounded-full flex items-center justify-center transition-colors">
+                    <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+                </span>
+                <span>Telusuri</span>
+            </button>
+            <button type="button" data-section="playlists" onclick="showSection('playlists', null)" class="mobile-nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-[#9aa1b1] transition-colors">
+                <span class="mobile-nav-icon-pill w-10 h-6 rounded-full flex items-center justify-center transition-colors">
+                    <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                </span>
+                <span>Playlist</span>
+            </button>
+            <button type="button" data-section="about" onclick="showSection('about', null)" class="mobile-nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-[#9aa1b1] transition-colors">
+                <span class="mobile-nav-icon-pill w-10 h-6 rounded-full flex items-center justify-center transition-colors">
+                    <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                </span>
+                <span>Tentang</span>
+            </button>
+        </div>
+    </nav>
+
     <!-- Sticky Bottom Audio Player Bar with 3D Vinyl Indicator (Hidden initially until a song is played) -->
     <div id="bottomAudioPlayer" class="fixed bottom-0 left-0 w-full z-40 border-t border-[#2d2f33] bg-[#141415] py-3 px-4 sm:px-6 lg:px-8 transition-all duration-500 ease-in-out transform translate-y-full opacity-0 pointer-events-none">
-        <div class="w-full flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(300px,420px)_minmax(0,1fr)] md:gap-4">
+        <div class="audio-bar-inner w-full flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(280px,380px)_minmax(0,max-content)] md:gap-4">
             <!-- Left: Song Info & Cover -->
-            <div class="flex items-center space-x-3 min-w-0 w-full md:w-auto xl:max-w-full xl:justify-self-start">
+            <div class="player-track-info flex items-center space-x-3 min-w-0 w-full md:w-auto xl:max-w-full xl:justify-self-start">
                 <div class="relative group flex-shrink-0">
                     <img id="playerCover" src="{{ asset('image/queen1.jpg') }}" decoding="async" class="w-12 h-12 sm:w-14 sm:h-14 rounded-[10px] object-cover border border-[#2d2f33]">
                     <button onclick="openVinylModal()" title="Buka 3D Vinyl Player" class="absolute inset-0 bg-black/65 rounded-[10px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-[#00b24b]">
@@ -221,20 +277,20 @@
             </div>
 
             <!-- Center: Audio Controls & Progress (Centered symmetrically across player bar) -->
-            <div class="flex flex-col items-center w-full md:flex-1 md:max-w-md xl:max-w-none mx-auto">
-                <div class="flex items-center space-x-4 mb-1">
-                    <button onclick="playPrevSong()" class="text-[#9aa1b1] hover:text-[#f0f2f5] transition-colors" title="Lagu Sebelumnya">
+            <div class="player-controls-col flex flex-col items-center w-full md:flex-1 md:max-w-md xl:max-w-none mx-auto">
+                <div class="player-transport-row flex items-center space-x-4 mb-1">
+                    <button onclick="playPrevSong()" class="player-prev-btn text-[#9aa1b1] hover:text-[#f0f2f5] transition-colors" title="Lagu Sebelumnya">
                         <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
                     </button>
                     <button id="mainPlayBtn" onclick="togglePlayAudio()" class="w-10 h-10 p-0 leading-none bg-[#00b24b] hover:bg-[#00c853] rounded-full flex items-center justify-center text-white font-bold transition-transform hover:scale-105" title="Play/Pause">
                         <svg id="playIcon" class="w-5 h-5 fill-current block m-auto" viewBox="0 0 24 24"><path d="M7.5 5.5v13l10-6.5z"/></svg>
                         <svg id="pauseIcon" class="w-5 h-5 fill-current hidden m-auto" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
                     </button>
-                    <button onclick="playNextSong()" class="text-[#9aa1b1] hover:text-[#f0f2f5] transition-colors" title="Lagu Selanjutnya">
+                    <button onclick="playNextSong()" class="player-next-btn text-[#9aa1b1] hover:text-[#f0f2f5] transition-colors" title="Lagu Selanjutnya">
                         <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
                     </button>
                 </div>
-                <div class="w-full flex items-center space-x-2.5 text-xs text-[#9aa1b1] select-none">
+                <div class="player-seek-row w-full flex items-center space-x-2.5 text-xs text-[#9aa1b1] select-none">
                     <span id="playerCurrentTime" class="w-10 text-right font-mono font-semibold text-[#f0f2f5]">0:00</span>
                     <div class="relative w-full flex items-center py-2 cursor-pointer">
                         <input type="range" id="playerProgressBar" min="0" max="100" value="0" step="0.1" class="player-seek-slider" title="Geser atau klik untuk memilih menit lagu">
@@ -244,7 +300,7 @@
             </div>
 
             <!-- Right: Volume, Unified Multimedia Mode Dock (3D Vinyl | Lirik | Video MV) & Close Button -->
-            <div class="flex items-center justify-between md:justify-end gap-2 w-full md:w-auto xl:justify-self-end flex-shrink-0">
+            <div class="player-actions-col flex items-center justify-between md:justify-end gap-2 w-full md:w-auto xl:justify-self-end flex-shrink-0">
                 <!-- Volume Control Pill -->
                 <div class="hidden lg:flex items-center gap-2 h-10 px-2.5 bg-[#2e3035] rounded-[12px] border border-[#2d2f33] flex-shrink-0">
                     <button id="playerVolumeBtn" onclick="toggleMuteAudio()" class="text-[#9aa1b1] hover:text-[#f0f2f5] transition-colors flex items-center justify-center" title="Mute/Unmute Volume">
@@ -260,7 +316,7 @@
                 </div>
 
                 <!-- Unified Multimedia Mode Switcher Dock -->
-                <div class="h-10 p-1 bg-[#2e3035] rounded-[12px] border border-[#2d2f33] inline-flex items-center gap-1 flex-shrink-0">
+                <div class="player-mode-dock h-10 p-1 bg-[#2e3035] rounded-[12px] border border-[#2d2f33] inline-flex items-center gap-1 flex-shrink-0">
                     <button onclick="openVinylModal()" class="h-8 px-2.5 rounded-[8px] bg-[#141415] hover:bg-[#383b42] border border-[#2d2f33] text-[13px] font-semibold text-[#f0f2f5] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap" title="Tampilkan Piringan Hitam 3D">
                         <svg class="w-4 h-4 text-[#00b24b] flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M16 3.937A9 9 0 1 0 21 12"/><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0m8-8a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/><path d="m20 4l-3.5 10l-2.5 2"/></g></svg>
                         <span class="hidden sm:inline">Piringan 3D</span>
@@ -283,7 +339,7 @@
                 </div>
 
                 <!-- Close Audio Player Button -->
-                <button onclick="closeAudioPlayer()" class="w-10 h-10 flex-shrink-0 inline-flex items-center justify-center text-[#9aa1b1] hover:text-white bg-[#2e3035] hover:bg-red-600 rounded-[12px] border border-[#2d2f33] transition-colors" title="Hentikan & Tutup Pemutar Musik">
+                <button onclick="closeAudioPlayer()" class="player-close-btn w-10 h-10 flex-shrink-0 inline-flex items-center justify-center text-[#9aa1b1] hover:text-white bg-[#2e3035] hover:bg-red-600 rounded-[12px] border border-[#2d2f33] transition-colors" title="Hentikan & Tutup Pemutar Musik">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                     </svg>
@@ -333,7 +389,7 @@
                 </div>
 
                 <!-- Sub-Preset Style Switcher (Tampil saat mode 3D Audio Visualizer aktif) -->
-                <div id="vis3dStyleSwitcher" class="hidden items-center gap-1 bg-[#2e3035] p-1 rounded-[8px] border border-[#2d2f33]">
+                <div id="vis3dStyleSwitcher" class="hidden w-full sm:w-auto overflow-x-auto no-scrollbar h-swipe-track items-center gap-1 bg-[#2e3035] p-1 rounded-[8px] border border-[#2d2f33]">
                     <button type="button" id="btnVisStyleFabric" onclick="switch3DVisualizerStyle('fabric')" class="px-2.5 py-1 rounded-[6px] bg-[#0075ff] text-white text-[11px] font-semibold transition-colors whitespace-nowrap" title="Jaring Gelombang 3D AudioFabric (rolyatmax/audiofabric)">
                         AudioFabric Wave
                     </button>
@@ -348,8 +404,8 @@
 
             <!-- 3D Canvas Container -->
             <div id="vinyl3dContainer" class="vinyl-canvas-container flex items-center justify-center relative cursor-grab active:cursor-grabbing select-none">
-                <!-- Hint badge overlay -->
-                <div class="absolute top-3 left-3 z-10 bg-[#141415]/90 px-2.5 py-1.5 rounded-[8px] border border-[#2d2f33] text-[11px] font-semibold text-[#9aa1b1] flex items-center gap-1.5 pointer-events-none">
+                <!-- Hint badge overlay (di bawah-kiri pada mobile agar tidak menabrak telemetry BASS/MID/HIGH, top-left pada sm:+) -->
+                <div class="absolute bottom-2.5 left-2.5 sm:bottom-auto sm:top-3 sm:left-3 z-10 bg-[#141415]/90 px-2.5 py-1.5 rounded-[8px] border border-[#2d2f33] text-[10px] sm:text-[11px] font-semibold text-[#9aa1b1] flex items-center gap-1.5 pointer-events-none">
                     <svg class="w-3.5 h-3.5 text-[#0075ff] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     <span id="vinyl3dHintText"><strong class="text-[#f0f2f5]">Klik</strong> Play/Pause • <strong class="text-[#f0f2f5]">Geser</strong> Rotasi 3D</span>
                 </div>
@@ -638,6 +694,7 @@
     <!-- Social Share Modal (Bagikan Lagu & Bagikan Website ke WhatsApp, Facebook, Instagram, X, & Copy Link) -->
     <div id="shareModal" class="modal" style="z-index: 1150;">
         <div class="ex-modal-card bg-[#2e3035] border border-[#2d2f33] rounded-[16px] max-w-lg w-full mx-4 p-6 relative overflow-y-auto max-h-[92vh]">
+            <div class="md:hidden w-10 h-1 bg-[#53575f] rounded-full mx-auto mb-3"></div>
             <!-- Header -->
             <div class="flex justify-between items-center gap-3 mb-4 border-b border-[#2d2f33] pb-3.5">
                 <div class="flex items-center gap-2.5 min-w-0">

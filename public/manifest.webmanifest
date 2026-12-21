@@ -1,0 +1,23 @@
+{
+  "name": "Minima Interactive Audio",
+  "short_name": "Minima",
+  "description": "Platform jelajah musik interaktif dengan Piringan 3D Vinyl, 3D Audio Visualizer FFT, Lirik Tersinkronisasi, dan Video MV.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#141415",
+  "theme_color": "#141415",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/image/logominima.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
