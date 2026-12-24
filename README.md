@@ -92,10 +92,11 @@ Minima Interactive Audio adalah aplikasi web multimedia interaktif yang dirancan
 
 ## Maksud dan Tujuan
 
-### 1. Maksud Pengembangan
-Aplikasi ini dikembangkan untuk menghadirkan media apresiasi musik digital yang tidak hanya berfungsi sebagai pemutar audio biasa, melainkan platform multimedia komprehensif. Pengguna dapat menikmati alunan musik tanpa henti, mengeksplorasi objek 3D *Vinyl Turntable* hasil pemodelan **Blender** maupun **3D Audio Visualizer (Real-Time FFT)**, menyanyi mengikuti lirik tersinkronisasi, menyaksikan video klip resmi, serta membaca analisis komposisi karya musik.
+### Maksud Pengembangan
+- Menghadirkan media apresiasi musik digital yang tidak hanya berfungsi sebagai pemutar audio biasa, melainkan platform multimedia komprehensif.
+- Memberikan pengalaman menikmati alunan musik tanpa henti, mengeksplorasi objek 3D *Vinyl Turntable* hasil pemodelan **Blender** maupun **3D Audio Visualizer (Real-Time FFT)**, menyanyi mengikuti lirik tersinkronisasi, menyaksikan video klip resmi, serta membaca analisis komposisi karya musik.
 
-### 2. Tujuan Pengembangan
+### Tujuan Pengembangan
 - Mengintegrasikan lima elemen multimedia (Teks, Gambar, Audio, Video, serta Animasi & Objek 3D) secara harmonis dalam arsitektur Model-View-Controller (MVC) **Laravel 13**.
 - Menyajikan simulasi pemutar piringan hitam (*vinyl turntable*) 3D dari model Blender (`.glb`) serta **3D Audio Visualizer (Real-Time FFT)** tiga mode visual berbasis WebGL / Three.js dan Web Audio API `AnalyserNode`.
 - Menyediakan katalog 200 lagu lintas genre dan dekade dengan navigasi multi-halaman, filter genre & era, pencarian otomatis (*live autocomplete*), serta *in-memory caching* `0ms`.
@@ -108,69 +109,67 @@ Aplikasi ini dikembangkan untuk menghadirkan media apresiasi musik digital yang 
 
 Aplikasi Minima menerapkan lima elemen sistem multimedia secara terintegrasi:
 
-| No | Elemen Multimedia | Implementasi dalam Aplikasi |
-| :--- | :--- | :--- |
-| 1 | Teks | Metadata lagu (judul, artis, album, tahun rilis, genre, durasi, rating), profil biografi musisi, lirik tersinkronisasi (*Live-Synced Lyrics* via LRCLIB API & parser durasi MP3 PHP murni), analisis makna/komposisi lagu, ulasan pendengar, dan label navigasi antarmuka. |
-| 2 | Gambar | Kover album 200 lagu, foto profil 40 musisi, thumbnail Video MV, ikon vektor SVG, serta unggah & pemotongan (*crop*) foto sampul *playlist* rasio 1:1 menggunakan **Cropper.js** lokal. |
-| 3 | Audio | Pemutar audio persisten di bilah bawah (*bottom audio bar*) lintas modal, *fast-path streaming* lokal HTTP 206 Partial Content (`public/index.php` & `MusicController`), serta *audio fallback* berbasis iTunes Preview dan Web Audio API (`OscillatorNode`). |
-| 4 | Video | Pemutar video klip musik (*Music Video / MV*) resolusi tinggi melalui modal terintegrasi YouTube IFrame Player API, dilengkapi *loading curtain shield*, pengalihan otomatis `127.0.0.1 -> localhost`, dan mode Audiovisualizer HD apabila dibatasi hak cipta (`Error 101/150/153/100/2`). |
-| 5 | Animasi & Objek 3D | Simulasi piringan hitam (*vinyl record*) dan *turntable* 3D hasil ekspor **Blender** (`/models/minima_vinyl_turntable.glb` via `THREE.GLTFLoader` + *fallback* prosedural Three.js) dengan jarum *tonearm* mekanis (*lerp*) serta mode **3D Audio Visualizer (Real-Time FFT)** dengan 3 preset interaktif (`AudioFabric Wave`, `Spectrum + Caps`, `Morph Sphere`) dan kendali rotasi orbit kustom (*yaw* 360° & *pitch* `0,05–0,85` rad). |
+- **Teks**: Metadata lagu (judul, artis, album, tahun rilis, genre, durasi, rating), profil biografi musisi, lirik tersinkronisasi (*Live-Synced Lyrics* via LRCLIB API & parser durasi MP3 PHP murni), analisis makna/komposisi lagu, ulasan pendengar, dan label navigasi antarmuka.
+- **Gambar**: Kover album 200 lagu, foto profil 40 musisi, thumbnail Video MV, ikon vektor SVG, serta unggah & pemotongan (*crop*) foto sampul *playlist* rasio 1:1 menggunakan **Cropper.js** lokal.
+- **Audio**: Pemutar audio persisten di bilah bawah (*bottom audio bar*) lintas modal, *fast-path streaming* lokal HTTP 206 Partial Content (`public/index.php` & `MusicController`), serta *audio fallback* berbasis iTunes Preview dan Web Audio API (`OscillatorNode`).
+- **Video**: Pemutar video klip musik (*Music Video / MV*) resolusi tinggi melalui modal terintegrasi YouTube IFrame Player API, dilengkapi *loading curtain shield*, pengalihan otomatis `127.0.0.1 -> localhost`, dan mode Audiovisualizer HD apabila dibatasi hak cipta (`Error 101/150/153/100/2`).
+- **Animasi & Objek 3D**: Simulasi piringan hitam (*vinyl record*) dan *turntable* 3D hasil ekspor **Blender** (`/models/minima_vinyl_turntable.glb` via `THREE.GLTFLoader` + *fallback* prosedural Three.js) dengan jarum *tonearm* mekanis (*lerp*) serta mode **3D Audio Visualizer (Real-Time FFT)** dengan 3 preset interaktif (`AudioFabric Wave`, `Spectrum + Caps`, `Morph Sphere`) dan kendali rotasi orbit kustom (*yaw* 360° & *pitch* `0,05–0,85` rad).
 
 ---
 
 ## Fitur Utama Aplikasi
 
-### 1. Simulasi Piringan Hitam 3D & 3D Audio Visualizer FFT (Blender + Three.js)
+### Simulasi Piringan Hitam 3D & 3D Audio Visualizer FFT (Blender + Three.js)
 - **Model 3D Blender & Fallback Prosedural**: Aset *turntable* 3D dimodelkan di **Blender** (`blender/minima_vinyl_turntable.blend`), diekspor menjadi `/models/minima_vinyl_turntable.glb`, dan dimuat otomatis oleh `THREE.GLTFLoader` di `initThreeJSVinyl()` (dengan *fallback* geometri Three.js bawaan bila `.glb` tidak tersedia). Tersedia pula aset Blender `blender/minima_audio_visualizer.blend` & `public/models/minima_audio_visualizer.glb`.
 - **Piringan Vinyl & Tonearm Mekanis**: Piringan hitam dengan stiker kover album dinamis berputar saat musik aktif dan jarum *tonearm* bergerak otomatis menuju piringan melalui interpolasi linier (*lerp*). Klik tunggal tanpa seret (`<= 3` piksel) memicu *Play/Pause*, sementara klik-seret memutar kamera *yaw* 360° dan *pitch* vertikal (`0,05–0,85` rad).
-- **3D Audio Visualizer (Real-Time FFT)**: Pengalih mode langsung di modal 3D maupun tombol aksi **Putar di 3D Audio Visualizer (FFT)** pada modal detail lagu, ditenagai Web Audio API `AnalyserNode` (`fftSize = 256`, telemetry langsung **BASS / MID / HIGH**) dengan **3 preset visual**:
-  1. **AudioFabric Wave**: Jaring gelombang terrain 3D (44×26) dengan propagasi riwayat spektrum dan gradasi *vertex color*.
-  2. **Spectrum + Caps**: 32 pilar spektrum 3D + pantulan cermin lantai + balok *peak-hold cap* yang jatuh mengikuti simulasi gravitasi.
-  3. **Morph Sphere**: Bola energi `IcosahedronGeometry` (*vertex displacement* reaktif frekuensi) dikelilingi dua cincin torus orbital.
+- **3D Audio Visualizer (Real-Time FFT)**: Pengalih mode langsung di modal 3D maupun tombol aksi **Putar di 3D Audio Visualizer (FFT)** pada modal detail lagu, ditenagai Web Audio API `AnalyserNode` (`fftSize = 256`, telemetry langsung **BASS / MID / HIGH**) dengan preset visual:
+  - **AudioFabric Wave**: Jaring gelombang terrain 3D (44×26) dengan propagasi riwayat spektrum dan gradasi *vertex color*.
+  - **Spectrum + Caps**: 32 pilar spektrum 3D + pantulan cermin lantai + balok *peak-hold cap* yang jatuh mengikuti simulasi gravitasi.
+  - **Morph Sphere**: Bola energi `IcosahedronGeometry` (*vertex displacement* reaktif frekuensi) dikelilingi dua cincin torus orbital.
 - **Lazy 3D Lifecycle & Aset Vendor Lokal**: Scene WebGL dan loop render `requestAnimationFrame` baru diaktifkan saat modal 3D dibuka serta dijeda otomatis ketika modal ditutup untuk menjaga efisiensi GPU/CPU.
 
-### 2. Pemutar Audio Terintegrasi & Streaming Fast-Path (HTTP 206)
+### Pemutar Audio Terintegrasi & Streaming Fast-Path (HTTP 206)
 - Terletak di bagian bawah layar secara persisten sehingga musik tetap berjalan tanpa terputus saat pengguna berpindah menu maupun menutup modal **Piringan 3D**, **Lirik**, atau **Video MV**.
 - Kontrol pemutaran lengkap: *Play*, *Pause*, *Previous*, *Next*, *Seekbar* presisi, timer durasi, dan pengatur volume suara (*Mute/Unmute*).
 - **Fast-Path HTTP 206 Partial Content**: Permintaan `/api/musics/{id}/stream` dilayani langsung oleh *fast-path* di `public/index.php` (`<1ms` tanpa boot kernel Laravel atau session lock, lengkap dengan dukungan `Accept-Ranges: bytes`, `ETag`/`304`, dan chunk 64 KB), dengan *multi-tier fallback* ke `MusicController::streamAudio()`, Apple iTunes Preview, YouTube Audio IFrame, dan Web Audio API `OscillatorNode`.
 - **Live-Synced Lyrics Terintegrasi**: Modal lirik menyinkronkan bait lagu secara real-time dengan *anticipation offset* `+0,32` detik, menggunakan cache JSON v5 (`public/lyrics/{id}.json`), *in-flight promise deduplication* (`fetchStaticLyricsOnce`), serta parser durasi MP3 PHP murni `getLocalMp3Duration()` tanpa ketergantungan `ffprobe`.
 
-### 3. Pemutar Video Klip Musik (YouTube MV Modal & Audiovisualizer Fallback)
+### Pemutar Video Klip Musik (YouTube MV Modal & Audiovisualizer Fallback)
 - Pemutaran video klip resmi beresolusi tinggi (16:9) langsung di dalam aplikasi melalui jendela modal terintegrasi YouTube IFrame Player API (dimuat *on-demand*).
 - Dilengkapi *loading curtain shield* untuk menyaring tampilan galat YouTube serta pengalihan otomatis ke mode **Audiovisualizer Studio HD** apabila dibatasi hak cipta label (`Error 101/150/153/100/2`), sambil tetap menjaga sinkronisasi detik audio saat berpindah kembali ke pemutar bawah.
 
-### 4. Katalog Musik Multi-Halaman (Pagination System)
+### Katalog Musik Multi-Halaman (Pagination System)
 - Menampilkan seluruh koleksi 200 lagu dari berbagai era dan genre musik dunia.
-- Dilengkapi sistem navigasi multi-halaman bernomor (1, 2, 3, 4, ...) yang dinamis dan bergeser otomatis saat menuju halaman berikutnya.
+- Dilengkapi sistem navigasi multi-halaman bernomor (`1, 2, 3, 4, ...`) yang dinamis dan bergeser otomatis saat menuju halaman berikutnya.
 - Transisi pemuatan antar-halaman dilengkapi animasi kartu yang halus dan responsif.
 
-### 5. Filter dan Pengurutan Cerdas
+### Filter dan Pengurutan Cerdas
 - Filter Genre: Menyaring katalog berdasarkan 8 kategori basis data (**Country, Electronic, Hip Hop, Indie, Jazz, Pop, R&B, dan Rock**).
 - Filter Dekade: Menyaring lagu berdasarkan era rilis (`1960s`, `1970s`, `1980s`, `1990s`, `2000s`, `2010s`, dan `2020s & Baru` untuk rentang tahun `1956–2025`).
 - Pengurutan: Pilihan urutan berdasarkan rating tertinggi, abjad nama lagu (A-Z atau Z-A), dan tahun rilis terbaru.
 
-### 6. Pencarian Cerdas dengan Rekomendasi Langsung (Live Autocomplete)
+### Pencarian Cerdas dengan Rekomendasi Langsung (Live Autocomplete)
 - Kotak pencarian mendeteksi setiap ketukan huruf secara langsung dengan teknik debounce 180ms.
 - Menampilkan daftar rekomendasi musisi (hingga 4 musisi) dan lagu (hingga 5 lagu) secara instan sebelum pengguna menekan tombol cari.
 - Mendukung navigasi keyboard (panah atas, panah bawah, dan enter) untuk memilih rekomendasi.
 
-### 7. Detail Komposisi dan Analisis Lagu Instan (0ms Delay)
+### Detail Komposisi dan Analisis Lagu Instan (0ms Delay)
 - Menampilkan rincian lengkap lagu meliputi kover album, tahun rilis, genre, durasi, rating rata-rata komunitas, serta narasi latar belakang dan analisis makna lagu.
 - Menggunakan sistem cache memori lokal (`window.songDataCache`) sehingga jendela modal langsung terbuka seketika tanpa jeda pemuatan atau kedipan tampilan.
 - Penutupan modal dilengkapi animasi keluar (*closing animation*) yang halus saat menekan tombol silang, area luar backdrop, maupun tombol Escape.
 
-### 8. Akun Pengguna, Sistem Ulasan, & Penilaian Bintang (CRUD Reviews)
+### Akun Pengguna, Sistem Ulasan, & Penilaian Bintang (CRUD Reviews)
 - Mendukung registrasi dan masuk akun pengguna (*Sign In / Sign Up*) melalui `AuthController` untuk menyimpan identitas ulasan dan playlist pribadi, sekaligus tetap dapat digunakan sebagai pengunjung tamu (*Pendengar Minima*).
 - Pengguna dapat memberikan ulasan teks mendalam dan rating 1 sampai 5 bintang pada setiap lagu melalui modal **Detail & Analisis Lagu**.
 - Rating bintang interaktif dengan efek penyorotan visual (*hover preview*) yang menyala sesuai urutan bintang yang disorot kursor, dan hasilnya langsung memperbarui skor rata-rata lagu di basis data.
 - Seluruh data ulasan tersimpan secara permanen pada SQLite (bukan data tiruan atau *dummy*), lengkap dengan opsi ubah dan hapus ulasan dari modal detail lagu.
 
-### 9. Manajemen Playlist Musik Pribadi (CRUD Playlists)
+### Manajemen Playlist Musik Pribadi (CRUD Playlists)
 - Membuat daftar putar (*playlist*) baru dengan nama, deskripsi, serta unggah & pemotongan (*crop*) foto sampul rasio persegi 1:1 menggunakan **Cropper.js**.
 - Menambahkan lagu ke dalam playlist baik melalui modal detail lagu maupun pencarian langsung (*inline search*) di halaman detail playlist (**`+ Tambah Lagu`** -> panel **Cari & Tambahkan Lagu**).
 - Membuka halaman detail playlist untuk mendengarkan lagu-lagu koleksi secara berurutan, menghapus lagu dari playlist, mengubah info playlist, atau menghapus playlist.
 
-### 10. Antarmuka Modern Desktop, Native Mobile UX & Pemutaran Persisten
+### Antarmuka Modern Desktop, Native Mobile UX & Pemutaran Persisten
 - **Tata Letak Adaptif Desktop & Mobile (`< 768px`)**: Pada desktop menampilkan 4 tab navigasi (**Beranda**, **Telusuri**, **Playlist**, **Tentang Kami**) beserta bilah pencarian, fitur bagikan (*Open Graph* per lagu), dan akun pengguna. Pada mobile bertransformasi menjadi antarmuka bergaya aplikasi native dengan *Bottom Tab Navigation Bar*, *Floating Docked Mini-Player*, *Bottom-Sheet Modal*, layar penuh **Live Lyrics** & **3D Now Playing**, strip filter horizontal bebas-geser (`.h-swipe-track`), serta navigasi *swipe* layar kanan/kiri dan metadata PWA (`public/manifest.webmanifest`).
 - Mengadopsi tema gelap datar berkarakter kontras bersih (`#141415` untuk kanvas & bilah navigasi/pemutar, `#2e3035` untuk kartu & modal, garis tepi tipis `#2d2f33`) dengan warna aksen hijau aksi (`#00b24b`) dan biru elektrik (`#0075ff`).
 - Kontinuitas pemutaran persisten: menutup jendela modal **Piringan 3D**, **Lirik**, atau **Video MV** tidak menghentikan musik, melainkan langsung melanjutkan audio di bilah pemutar bawah simetris pada detik terakhir.
@@ -179,10 +178,10 @@ Aplikasi Minima menerapkan lima elemen sistem multimedia secara terintegrasi:
 
 ## Fungsi Sistem
 
-1. **Fungsi Eksplorasi Musik**: Memudahkan pencarian, penemuan, dan penyaringan ribuan referensi karya musik dari era klasik hingga kontemporer.
-2. **Fungsi Apresiasi Karya**: Menyediakan ruang telaah makna lagu dan komposisi audio bagi pecinta musik dan akademisi.
-3. **Fungsi Interaksi Pengguna**: Wadah pemberian ulasan, kritik musik, dan diskusi penilaian lagu yang transparan.
-4. **Fungsi Personalisasi**: Mengelompokkan lagu favorit ke dalam playlist khusus yang dapat dikelola kapan saja.
+- **Fungsi Eksplorasi Musik**: Memudahkan pencarian, penemuan, dan penyaringan ribuan referensi karya musik dari era klasik hingga kontemporer.
+- **Fungsi Apresiasi Karya**: Menyediakan ruang telaah makna lagu dan komposisi audio bagi pecinta musik dan akademisi.
+- **Fungsi Interaksi Pengguna**: Wadah pemberian ulasan, kritik musik, dan diskusi penilaian lagu yang transparan.
+- **Fungsi Personalisasi**: Mengelompokkan lagu favorit ke dalam playlist khusus yang dapat dikelola kapan saja.
 
 ---
 
@@ -262,109 +261,96 @@ minima-interactive-audio/
 
 Sebelum melakukan pemasangan, pastikan perangkat Anda telah terpasang perangkat lunak berikut:
 
-1. **PHP**: Versi 8.3 atau yang lebih baru (beserta ekstensi pdo, pdo_sqlite, mbstring, openssl, tokenizer, xml, curl).
-2. **Composer**: Versi 2.x (Manajer dependensi PHP).
-3. **Web Server**: Laragon, XAMPP, atau PHP Built-in Server bawaan terminal.
-4. **Git**: Untuk mengunduh dan menyinkronkan repositori.
-5. **Web Browser Modern**: Google Chrome, Microsoft Edge, Mozilla Firefox, atau browser lain yang mendukung WebGL.
+- **PHP**: Versi 8.3 atau yang lebih baru (beserta ekstensi `pdo`, `pdo_sqlite`, `mbstring`, `openssl`, `tokenizer`, `xml`, `curl`).
+- **Composer**: Versi 2.x (Manajer dependensi PHP).
+- **Web Server**: Laragon, XAMPP, atau PHP Built-in Server bawaan terminal.
+- **Git**: Untuk mengunduh dan menyinkronkan repositori.
+- **Web Browser Modern**: Google Chrome, Microsoft Edge, Mozilla Firefox, atau browser lain yang mendukung WebGL.
 
 ---
 
 ## Panduan Pemasangan dan Instalasi
 
-Ikuti langkah-langkah di bawah ini untuk menjalankan aplikasi di lingkungan lokal (Local Development):
+Ikuti poin-poin di bawah ini untuk menjalankan aplikasi di lingkungan lokal (Local Development):
 
-### 1. Kloning Repositori
-Buka terminal (Git Bash, Command Prompt, atau PowerShell), kemudian unduh repositori ini:
+- **Kloning Repositori**: Buka terminal (Git Bash, Command Prompt, atau PowerShell), kemudian unduh repositori ini:
 
-```bash
-git clone https://github.com/Benaya-Bagas-Christianto/minima-interactive-audio.git
-```
-
-### 2. Masuk ke Direktori Proyek
-```bash
-cd minima-interactive-audio
-```
-
-### 3. Pasang Dependensi PHP (Composer)
-Jalankan perintah berikut untuk mengunduh seluruh dependensi framework Laravel:
-
-```bash
-composer install
-```
-
-### 4. Konfigurasi Berkas Environment
-Salin berkas contoh `.env.example` menjadi `.env`:
-
-- Di Windows PowerShell / CMD:
-  ```powershell
-  copy .env.example .env
-  ```
-- Di Linux / macOS:
   ```bash
-  cp .env.example .env
+  git clone https://github.com/Benaya-Bagas-Christianto/minima-interactive-audio.git
   ```
 
-### 5. Buat Application Key
-Jalankan pembuatan kunci enkripsi aplikasi Laravel:
+- **Masuk ke Direktori Proyek**:
 
-```bash
-php artisan key:generate
-```
+  ```bash
+  cd minima-interactive-audio
+  ```
 
-### 6. Persiapkan Basis Data dan Jalankan Migrasi
-Secara default, proyek ini menggunakan SQLite yang sangat mudah dan tidak memerlukan pembuatan akun database terpisah:
+- **Pasang Dependensi PHP (Composer)**: Jalankan perintah berikut untuk mengunduh seluruh dependensi framework Laravel:
 
-1. Buat berkas database SQLite di dalam folder `database/` jika belum ada:
-   - Di Windows PowerShell:
-     ```powershell
-     New-Item -ItemType File -Path database\database.sqlite -Force
-     ```
-   - Di Linux / macOS / Git Bash:
-     ```bash
-     touch database/database.sqlite
-     ```
+  ```bash
+  composer install
+  ```
 
-2. Jalankan migrasi tabel beserta pengisian data awal (seeding 200 lagu):
-   ```bash
-   php artisan migrate:fresh --seed
-   ```
+- **Konfigurasi Berkas Environment**: Salin berkas contoh `.env.example` menjadi `.env`:
+  - Di Windows PowerShell / CMD:
+    ```powershell
+    copy .env.example .env
+    ```
+  - Di Linux / macOS:
+    ```bash
+    cp .env.example .env
+    ```
 
-*Catatan: Jika Anda ingin menggunakan MySQL (misalnya lewat Laragon atau XAMPP), sesuaikan konfigurasi `DB_CONNECTION=mysql`, `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_DATABASE=minima_db`, `DB_USERNAME=root`, dan `DB_PASSWORD=` pada berkas `.env`, lalu jalankan perintah migrasi di atas.*
+- **Buat Application Key**: Jalankan pembuatan kunci enkripsi aplikasi Laravel:
 
-### 7. Menjalankan Server Lokal
+  ```bash
+  php artisan key:generate
+  ```
 
-#### Opsi A: Menggunakan Artisan Server (Rekomendasi Cepat)
-Jalankan perintah berikut pada terminal:
+- **Persiapkan Basis Data dan Jalankan Migrasi**: Secara default, proyek ini menggunakan SQLite sehingga tidak memerlukan pembuatan akun database terpisah:
+  - Buat berkas database SQLite di dalam folder `database/` jika belum ada:
+    - Di Windows PowerShell:
+      ```powershell
+      New-Item -ItemType File -Path database\database.sqlite -Force
+      ```
+    - Di Linux / macOS / Git Bash:
+      ```bash
+      touch database/database.sqlite
+      ```
+  - Jalankan migrasi tabel beserta pengisian data awal (seeding 200 lagu):
+    ```bash
+    php artisan migrate:fresh --seed
+    ```
+  - *Catatan*: Jika Anda ingin menggunakan MySQL (misalnya lewat Laragon atau XAMPP), sesuaikan konfigurasi `DB_CONNECTION=mysql`, `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_DATABASE=minima_db`, `DB_USERNAME=root`, dan `DB_PASSWORD=` pada berkas `.env`, lalu jalankan perintah migrasi di atas.
 
-```bash
-php artisan serve
-```
-
-Setelah server aktif, buka peramban web dan akses alamat:
-```text
-http://localhost:8000
-```
-*(Jika membuka `http://127.0.0.1:8000`, aplikasi akan otomatis mengarahkan ke `http://localhost:8000` agar pemutaran embed Video Musik YouTube tidak diblokir oleh kebijakan origin IP).*
-
-#### Opsi B: Menggunakan Laragon Virtual Host
-Jika menggunakan Laragon:
-1. Pindahkan folder proyek ke `C:\laragon\www\minima-interactive-audio` atau `D:\laragon\www\minima-interactive-audio`.
-2. Buka aplikasi Laragon, lalu klik tombol **Start All**.
-3. Buka peramban dan akses alamat:
-   ```text
-   http://minima-interactive-audio.test
-   ```
+- **Menjalankan Server Lokal**:
+  - **Menggunakan Artisan Server (Rekomendasi Cepat)**:
+    - Jalankan perintah berikut pada terminal:
+      ```bash
+      php artisan serve
+      ```
+    - Setelah server aktif, buka peramban web dan akses alamat:
+      ```text
+      http://localhost:8000
+      ```
+    - *(Jika membuka `http://127.0.0.1:8000`, aplikasi akan otomatis mengarahkan ke `http://localhost:8000` agar pemutaran embed Video Musik YouTube tidak diblokir oleh kebijakan origin IP).*
+  - **Menggunakan Laragon Virtual Host**:
+    - Pindahkan folder proyek ke `C:\laragon\www\minima-interactive-audio` atau `D:\laragon\www\minima-interactive-audio`.
+    - Buka aplikasi Laragon, lalu klik tombol **Start All**.
+    - Buka peramban dan akses alamat:
+      ```text
+      http://minima-interactive-audio.test
+      ```
 
 ---
 
 ## Panduan Penggunaan Singkat
 
-1. **Masuk / Daftar Akun (Opsional)**: Gunakan tombol **Masuk** atau **Daftar** di pojok kanan atas untuk menyimpan playlist pribadi dan ulasan atas nama akun Anda.
-2. **Memutar Musik & Lirik**: Klik ikon play pada kover lagu untuk langsung memutar audio pada bilah bawah, lalu buka tombol **Lirik** atau **Video MV** kapan saja — musik tetap berjalan tanpa putus saat modal ditutup.
-3. **Memutar Piringan 3D & 3D Audio Visualizer (FFT)**: Klik tombol **Piringan 3D** pada kover lagu atau bilah pemutar bawah untuk membuka turntable Blender 3D, atau pilih tab **3D Audio Visualizer [FFT]** (bisa juga lewat tombol **"Putar di 3D Audio Visualizer (FFT)"** di modal detail) untuk melihat spektrum *AudioFabric Wave*, *Spectrum + Caps*, atau *Morph Sphere* beserta meter *BASS / MID / HIGH*. Seret kursor pada kanvas untuk memutar sudut pandang (*yaw/pitch*) dan klik tunggal (`<= 3` piksel) untuk *play/pause*.
-4. **Melihat Detail, Ulasan, & Rating**: Klik **"Detail & Analisis →"** pada lagu untuk membaca latar belakang komposisi serta memberi/mengubah ulasan dan rating 1–5 bintang.
-5. **Membuat dan Mengisi Playlist**: Buka menu **Playlist**, buat playlist baru, unggah & *crop* sampul 1:1, lalu klik **`+ Tambah Lagu`** pada halaman detail playlist (atau melalui modal detail lagu) untuk menambahkan koleksi lagu favorit Anda.
+- **Masuk / Daftar Akun (Opsional)**: Gunakan tombol **Masuk** atau **Daftar** di pojok kanan atas untuk menyimpan playlist pribadi dan ulasan atas nama akun Anda.
+- **Memutar Musik & Lirik**: Klik ikon play pada kover lagu untuk langsung memutar audio pada bilah bawah, lalu buka tombol **Lirik** atau **Video MV** kapan saja — musik tetap berjalan tanpa putus saat modal ditutup.
+- **Memutar Piringan 3D & 3D Audio Visualizer (FFT)**: Klik tombol **Piringan 3D** pada kover lagu atau bilah pemutar bawah untuk membuka turntable Blender 3D, atau pilih tab **3D Audio Visualizer [FFT]** (bisa juga lewat tombol **"Putar di 3D Audio Visualizer (FFT)"** di modal detail) untuk melihat spektrum *AudioFabric Wave*, *Spectrum + Caps*, atau *Morph Sphere* beserta meter *BASS / MID / HIGH*. Seret kursor pada kanvas untuk memutar sudut pandang (*yaw/pitch*) dan klik tunggal (`<= 3` piksel) untuk *play/pause*.
+- **Melihat Detail, Ulasan, & Rating**: Klik **"Detail & Analisis →"** pada lagu untuk membaca latar belakang komposisi serta memberi/mengubah ulasan dan rating 1–5 bintang.
+- **Membuat dan Mengisi Playlist**: Buka menu **Playlist**, buat playlist baru, unggah & *crop* sampul 1:1, lalu klik **`+ Tambah Lagu`** pada halaman detail playlist (atau melalui modal detail lagu) untuk menambahkan koleksi lagu favorit Anda.
 
 ---
 
